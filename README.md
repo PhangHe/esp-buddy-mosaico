@@ -14,25 +14,28 @@ DeepSeek Harness 插件，显示会话、Token、上下文占用和最近活动�
 - 本仓库是 `esp-mosaico-vibe` 工作区里的 **`projects/buddy` 应用工程**；它使用工作区的
   Mosaico 工具、BSP/utils 子模块与固定 ESP-IDF 6.2。独立克隆后需放回
   `esp-mosaico-vibe/projects/buddy` 再 `idf.py -D IDF_TARGET=esp32s31 build`。
-- 当前免编译固件是 GitHub Release **v1.1.0** 的附件：安装包
-  `esp-buddy-mosaico-v1.1.0.irisfw`（1,938,146 B，SHA-256 `4b232694…22b4c54c`），另有
+- 当前免编译固件是 GitHub Release **v1.1.1** 的附件：安装包
+  `esp-buddy-mosaico-v1.1.1.irisfw`（1,922,310 B，SHA-256 `6beeb11d…f872d9e4`），另有
   `ota_0` `.bin`、`ui_apps.bin` 与 `SHA256SUMS.txt`。说明和校验值见
   [`firmware/README.md`](firmware/README.md)（仓库不提交编译产物；下载到 `firmware/`
-  后执行 `python mosaico.py iris system-update --project projects/buddy --bundle firmware/esp-buddy-mosaico-v1.1.0.irisfw`）。
+  后在工作区根目录执行 `python mosaico.py iris system-update --bundle projects/buddy/firmware/esp-buddy-mosaico-v1.1.1.irisfw`；
+  `--bundle` 不能与 `--project` 混用）。
 - 发布仓库：<https://github.com/PhangHe/esp-buddy-mosaico>；固件 Release：
-  <https://github.com/PhangHe/esp-buddy-mosaico/releases/tag/v1.1.0>。
+  <https://github.com/PhangHe/esp-buddy-mosaico/releases/tag/v1.1.1>。
 
-> **当前进度**：**2026-12-26 晚 v1.1.0 已刷入：纯色背景大字三页版 + BMI270 IMU 自动旋转**。
-> 设备 `app_version=1.1.0`、`boot_id=15031094739402044375`；真实 DSH 数据与纯色 UI
-> 继续正常。IMU 已能识别 0/90/180/270 摆放并执行 GSP 暂停→MADCTL/触摸旋转→恢复/刷新；
-> 第一次实机测试方向相反（标题落在右侧），已按反馈把映射反过来并重新刷机，**修正方向
-> 的第二次目视确认待做**；详见 [IMU 自动旋转文档](docs/imu-auto-rotate.md)。
+> **当前进度**：**2026-12-26 晚 v1.1.1 已刷入并实机确认：纯色背景大字三页版 + BMI270 IMU 自动旋转**。
+> 设备 `app_version=1.1.1`、`boot_id=17890924548277905316`（用户确认时为
+> `14928279159882716580`；仅 astyle 格式化后重建复刷）；改为官方 Vibe Mode 的
+> **presenter 旋转路径**（`esp_display_presenter_set_rotation`，不再改 BSP 面板 MADCTL），
+> 方向映射与官方一致（无偏移）。用户在官方正立（raw y≈0.95）确认**画面与触摸都正常**；
+> 启动时日志也验证了 270/90/0° 切换。详见 [IMU 自动旋转文档](docs/imu-auto-rotate.md)。
+> 真实 DSH 数据与纯色 UI 继续正常。
 > [第二轮实机记录](docs/real-device-test-2026-12-26.md)保留 v1.0.0/纯色版历史记录；
 > [实机测试记录](docs/real-device-test.md)、[代码复审记录](docs/code-review-2026-12-24.md)
 > 为首轮旧 UI 资料。DSH Desktop profile 已安装并启用 `dsh-esp32-buddy` 0.6.0；
-> Host **10/10**、IMU 纯逻辑 **34 checks** 通过。USB 掉线/松脱曾由数据线松动引起。
+> Host **10/10**、IMU 纯逻辑 **36 checks** 通过。USB 掉线/松脱曾由数据线松动引起。
 
-![实机：v1.1.0 状态页，真实 DSH 数据](docs/screenshots/device-v110-status.png)
+![实机：v1.1.1 状态页，真实 DSH 数据](docs/screenshots/device-v111-status.png)
 
 ## 已实现
 
@@ -52,11 +55,12 @@ DeepSeek Harness 插件，显示会话、Token、上下文占用和最近活动�
   主界面带 `SIM` 徽标；不伪装成真实 DSH 数据。
 - **中文渲染**：Source Han Sans SC 24px 常规子集（动态内容）+ 67/57/45/31/26px 粗体
   标题子集；GSP 字体用 `a8_rle` 压缩，以容纳大字与完整常用字覆盖。
-- **IMU 自动旋转（v1.1.0）**：BMI270 50 Hz；正立/倾斜用重力判四向，平放用陀螺仪跟踪
-  水平转动；静止 700 ms 后经 GSP `pause → BSP MADCTL+触摸 → resume → flush` 转屏；
-  摇晃冻结防误转。纯逻辑 34 项 Host 测试通过。实机首次确认了四向识别与转屏链路，但
-  方向相反；已按反馈反转映射并重新刷入，**待第二次目视确认**（见
-  [`docs/imu-auto-rotate.md`](docs/imu-auto-rotate.md)）。
+- **IMU 自动旋转（v1.1.1，官方 presenter 路径）**：BMI270 50 Hz，直接读原始加速度；
+  `|z|<0.80`、主轴 1.7×、稳定 300 ms 后按官方表选 0/90/180/270（y>0→0，x>0→90，
+  y<0→180，x<0→270）；平放保持。旋转用
+  `esp_gsp_esp_lcd_pause → esp_display_presenter_set_rotation → resume → flush`，
+  画面与 GSP 触摸映射一起转；不碰 CO5300 MADCTL。36 项纯逻辑测试通过，用户实机确认
+  **画面和触摸正常**（见 [`docs/imu-auto-rotate.md`](docs/imu-auto-rotate.md)）。
 
 | 状态 · 工作中 | 用量 | 连接 |
 |---|---|---|
@@ -170,31 +174,33 @@ entry 全空时不显示占位等。完整问题表、未改项（如整包快�
 
 ### 固件构建与安装
 
-**通过；当前设备运行 v1.1.0（纯色背景大字三页 + BMI270 IMU 自动旋转），
-`app_version=1.1.0`、`boot_id=15031094739402044375`。**
+**通过；当前设备运行 v1.1.1（纯色背景大字三页 + BMI270 IMU 自动旋转），
+`app_version=1.1.1`、`boot_id=17890924548277905316`。**
 在已激活的固定 ESP-IDF（6.2.0，commit `7b9cc1ac…`）中：
 
-- **v1.1.0（当前安装）**：新增 `components/app_orientation`（BMI270 50 Hz + 纯逻辑
-  四向估算）、`app_display_rotate()`（GSP pause → BSP MADCTL+触摸 → resume → flush）、
-  主任务串行循环；`project(buddy VERSION 1.1.0)`、`CONFIG_APP_PROJECT_VER="1.1.0"`、
-  连接页固件标签 `Buddy 1.1.0`。`idf.py -D IDF_TARGET=esp32s31 build` →
-  `BUDDY_BUILD_EXIT=0`；`gspc diagnose` 0 条诊断；GSPB **863,696 字节**，
-  `ui_apps.bin` **863,760 字节**（1 MiB 余 184,816 字节）。`iris system-update` →
-  `succeeded 100.0%` / `healthy`。Host 10/10 + IMU 逻辑 34 checks 通过。
-- **当前实机状态**：`app_version=1.1.0`、`firmware_mode=normal`；BMI270 初始化
-  `address=0x69`；日志确认 `app_orientation` 正常采样，初始 `theta≈6°`。首次构建
-  验证了 `device=90 CW → display=270` 的检测与 GSP 转屏链路，但用户反馈方向相反
-  （标题在右侧）；已把映射反转为 `display=device CW` 并重新刷入；**第二次目视确认
-  尚未做**（用户先结束本轮手动测试），详见 [`docs/imu-auto-rotate.md`](docs/imu-auto-rotate.md)。
-  测试中数据线曾被转动带脱；重插并开机后恢复正常，不是固件崩溃。
+- **v1.1.1（当前安装，按官方 Vibe Mode 重做）**：`app_orientation` 改为原始 BMI270
+  轴 + 官方映射（`|z|<0.80`、主轴 1.7×、稳定 300 ms，平放保持）；`app_display_init`
+  创建并借出 presenter，`app_display_rotate()` 用
+  `esp_gsp_esp_lcd_pause → esp_display_presenter_quiesce → esp_display_presenter_set_rotation → resume → flush`，
+  **不再调用 `bsp_display_set_rotation()`**，CO5300 MADCTL 保持 0；GSP 触摸通过
+  presenter 映射一起旋转。`project(buddy VERSION 1.1.1)`、
+  `CONFIG_APP_PROJECT_VER="1.1.1"`、连接页标签 `Buddy 1.1.1`。
+  `idf.py` → `BUDDY_BUILD_EXIT=0`；`gspc diagnose` 0 条诊断；GSPB **863,376 字节**，
+  `ui_apps.bin` **863,440 字节**（1 MiB 余 185,136 字节）；`iris system-update` →
+  `succeeded 100.0%` / `healthy`。Host 10/10 + IMU 逻辑 **36 checks** 通过。
+- **当前实机确认**：`app_version=1.1.1`、`firmware_mode=normal`；presenter 创建为
+  `contract=PARTITION endpoint=te_compose`。用户在官方正立（原始 accel≈
+  `(0.00,0.95,0.32)`）确认 **画面与触摸都正常**；启动过程中日志验证了
+  `raw(-1.10,-0.14,-0.24) → 270°`、`raw(0.97,0.11,0.20) → 90°`、
+  `raw(0.04,1.07,0.30) → 0°`。详见 [`docs/imu-auto-rotate.md`](docs/imu-auto-rotate.md)。
 
-| 当前 `build/`（v1.1.0，已安装） | 大小 | SHA-256 |
+| 当前 `build/`（v1.1.1，已安装） | 大小 | SHA-256 |
 |---|---|---|
-| `build/buddy.bin` | 2,130,336 字节（0x2081a0） | `126AB662…45D401A8` |
-| `build/buddy.elf` | 19,454,916 字节 | `584A15B9…9D295088` |
-| `build/buddy.map` | 10,716,748 字节 | — |
-| `build/ui_apps.bin` | 863,760 字节 | `4EEDB73C…3F91E2EB` |
-| `build/buddy-system-update.irisfw` | 1,938,146 字节 | `4B232694…22B4C54C` |
+| `build/buddy.bin` | 2,105,184 字节（0x201f60） | `615E6F8F…FEC1428` |
+| `build/buddy.elf` | 18,406,024 字节 | `0A29E468…CC77DACB` |
+| `build/buddy.map` | 10,708,601 字节 | — |
+| `build/ui_apps.bin` | 863,440 字节 | `B3C2CCF0…EC5F9D` |
+| `build/buddy-system-update.irisfw` | 1,922,310 字节 | `6BEEB11D…F872D9E4` |
 
 - 构建日志唯一警告仍是 ESP-IDF 对保留 `vibe_mode` 分区的尺寸提示（1.75 MB 装不下
   ~1.96 MB 的 `buddy.bin`）；该分区不是安装目标（`main_app` 13.2 MB，`buddy.bin` 写入
@@ -204,17 +210,19 @@ entry 全空时不显示占位等。完整问题表、未改项（如整包快�
 - 历史：2026-12-24 首轮装的是旧 UI（`ui_apps.bin` 715,024 B；`buddy.bin` 2,050,720 B）；
   17:53 刷入渐变背景大字三页版（`boot_id=15707452144745799988`）；18:22 刷入纯色版
   v1.0.0（`ui_apps.bin` 864,336 B，`ota_0.bin` SHA `8db3e18e…f750d5`，`boot_id`
-  `6402614643915346717`），已发布为 GitHub Release v1.0.0；随后被 v1.1.0 替换。首轮细节见
+  `6402614643915346717`），已发布为 GitHub Release v1.0.0；随后实验了 v1.1.0（BSP
+  MADCTL 旋转路径，方向不对），最终以 v1.1.1 的官方 presenter 路径替换并确认。
+  首轮细节见
   [`docs/real-device-test.md`](docs/real-device-test.md)，第二轮刷机与首屏验证见
   [`docs/real-device-test-2026-12-26.md`](docs/real-device-test-2026-12-26.md)。
 
 ### 尚未验证
 
 - 长时间连续运行、反复断线/重连、重启与低电量的稳定性。
-- **IMU 自动旋转的最终方向映射待第二次目视确认**：v1.1.0 已按用户“标题在右侧”的
-  反馈反转，但用户先结束了手动验证；同时平放陀螺仪旋转、180°、触摸跟随翻页还需实机
-  走一遍。Iris 截图在面板传输前抓取，不能用来判定方向，必须看实际屏幕。
-- **新 UI 的实机复测覆盖等待页、用量页（渐变版）、连接页（纯色版）与状态页（v1.1.0）**：
+- **IMU 自动旋转**：用户已确认官方正立下画面与触摸正常，启动日志覆盖 0/90/270°；
+  **180° 档、平放保持、四向手势翻页**尚未逐一实机目视走完（纯逻辑测试覆盖）；
+  官方 UI 的“触摸期间禁止旋转”门控尚未接入 GSP。
+- **新 UI 的实机复测覆盖等待页、用量页（渐变版）、连接页（纯色版）与状态页（v1.1.1）**：
   Allow Once / Deny 的触摸回传、长提示省略、配对码页的真实截图尚未重跑
   （Host 10/10 场景与旧版实机已验证过逻辑）。
 - Iris USB 在审批流程中的间歇超时根因；GSP render / Buddy core / NimBLE host 的任务栈
@@ -237,9 +245,9 @@ Mosaico 保留布局中 `ui_apps` 只有 1 MiB（0x100000 = 1,048,576 字节）�
 - 小号标签：16 px Regular（只含界面小字）与 DejaVu Sans（数字/英文），加图标资源；
 - 背景按用户要求改为纯色 `#0B0F17`（移除旧的 `bg` 渐变与 `orb_top`/`orb_bottom` 两个
   装饰圆），不再有背景图资源。
-- 当前（纯色版）GSPB **863,696 字节（843.5 KiB）**；`ui_apps.bin` **863,760 字节**；
-  距 1 MiB 上限余 **184,816 字节（180.5 KiB，17.6%）**。日志中的
-  `Resource usage estimate` 为 `Bundle flash 843.5 KiB / 863,696 bytes`。未修改
+- 当前（v1.1.1 纯色版）GSPB **863,376 字节（843.1 KiB）**；`ui_apps.bin` **863,440 字节**；
+  距 1 MiB 上限余 **185,136 字节（180.8 KiB，17.7%）**。日志中的
+  `Resource usage estimate` 为 `Bundle flash 843.1 KiB / 863,376 bytes`。未修改
   `partitions.csv`。
 - `a8_rle` 不是 Mosaico 默认封装路径：若未来升级 GSPC/ESP-GSP 或修改 wrapper，确认
   `FONT_CODEC a8_rle` 仍被支持；回退到 `a8` 需要把 24 px 动态子集缩到约几百字，会明显
@@ -261,12 +269,12 @@ components/app_buddy/          可移植 GSP UI 控制器 + 生成场景 + Host 
   host/platform_pc.c           确定性演示数据、Host 生命周期、BUDDY_DEMO_STAGE
 components/app_buddy_ble/      设备专用：Buddy core + NimBLE NUS + 时间同步 + 审批回传
 components/app_display/        BSP 面板/触摸 → GSP 显示配置（沿用模板）
-components/app_orientation/    v1.1.0：BMI270 四向估算任务 + GSP pause/MADCTL/touch 串行旋转
+components/app_orientation/    v1.1.1：BMI270 官方四向规则 + presenter rotation 串行任务
 cmake/buddy_ui_bundle.cmake    本地 UI bundle 包装（FONT_CODEC a8_rle + Mosaico 打包契约）
 third_party/esp_desktop_buddy* 上游 Buddy 协议组件（原样复制，MIT）
 main/                          启动顺序与失败降级
 tests/sim/*.json, tests/run_sim_scenarios.py   场景与运行器
-tests/run_orientation_logic.py, tests/orientation_logic_test.c  IMU 纯逻辑回归（34 checks）
+tests/run_orientation_logic.py, tests/orientation_logic_test.c  IMU 纯逻辑回归（36 checks）
 tools/buddy_ui_generate.py     场景生成器（改 UI 请改这里）
 tools/build_font_charset.py    字符集与常规字体子集生成
 tools/build_bold_font.py       粗体标题字体子集生成
@@ -294,14 +302,14 @@ BMI270 (I2C0 0x69) ──app_orientation 50 Hz──▶ 目标角度 ──main�
 [`app_buddy_ble/README.md`](components/app_buddy_ble/README.md)、
 [`main/README.md`](main/README.md)。`AGENTS.md` 记录本项目后续开发约定。
 
-## 真实设备安装与联调（2026-12-24 首轮；2026-12-26 大字三页版，晚 v1.1.0 IMU 自动旋转）
+## 真实设备安装与联调（2026-12-24 首轮；2026-12-26 大字三页版，晚 v1.1.1 IMU 自动旋转）
 
 1. **编译**。激活工作区固定 ESP-IDF（当前环境为
    `D:\esp\esp-idf`，`D:\esp\activate-idf.ps1`）后，在 `projects/buddy`：
    ```powershell
    idf.py -D IDF_TARGET=esp32s31 build
    ```
-2. **安装（已执行四轮构建，设备当前为 v1.1.0）**。
+2. **安装（已执行多轮构建，设备当前为 v1.1.1）**。
    - 2026-12-24 首轮：`mosaico.py iris system-update --project projects/buddy` 从 Vibe
      Mode Recovery 写入旧 UI 的 `buddy` 1.0.0；记录见
      [`docs/real-device-test.md`](docs/real-device-test.md)。
@@ -310,11 +318,12 @@ BMI270 (I2C0 0x69) ──app_orientation 50 Hz──▶ 目标角度 ──main�
    - 2026-12-26 18:22：按“背景改成纯色”的要求刷入纯色版；`succeeded 100.0%`、分区
      健康，`boot_id=6402614643915346717`。18:22 起设备连接页显示 `已连接 / 已绑定 /
      已同步` 与实时 DSH 数据（453M → 462M tokens、67% → 68% 上下文）。
-   - 2026-12-26 晚：新增 IMU 自动旋转，两次刷入 v1.1.0（第二次修正方向映射）。
-     当前 `app_version=1.1.0`、`boot_id=15031094739402044375`；BMI270 @0x69 正常，
-     实机识别到 device=90°CW → display=270° 并完成 GSP 转屏；用户反馈方向不对（标题
-     在右侧），反转映射后已重新刷机。**最终方向待再目视确认**；细节、日志和未复验项
-     见 [`docs/imu-auto-rotate.md`](docs/imu-auto-rotate.md)。
+   - 2026-12-26 晚：IMU 自动旋转 v1.1.1 最终通过官方 **presenter rotation** 实现并
+     实机确认：先尝试 BSP MADCTL 层（方向/效果不对），再试 +90° 偏移仍不对；最后按
+     官方 Vibe Mode 源码改为 `esp_display_presenter_set_rotation` + 官方原始轴映射
+     （无偏移），刷入后 `app_version=1.1.1`、`boot_id=17890924548277905316`；
+     用户在官方正立（raw y≈0.95）确认**画面与触摸都正常**。细节、
+     日志与踩坑记录见 [`docs/imu-auto-rotate.md`](docs/imu-auto-rotate.md)。
    - 安装前后若旧 Gateway 遗留 orphaned ownership，可先 `iris reconcile --device-id
      <id>` 再 `iris claim --device-id <id>`。用户确认此前 USB/串口掉线是数据线问题；
      换线后刷机、截图与 COM6/COM7 均恢复稳定（是否长期无偶发仍需观察）。
@@ -339,10 +348,9 @@ BMI270 (I2C0 0x69) ──app_orientation 50 Hz──▶ 目标角度 ──main�
 
 - 不是原 ESP32-S3 固件的完整功能移植：未实现角色包/Folder Push、GIF/情感动画、
   主题与设置页、多场景导航、活动日志、亮度/休眠、Wi-Fi 同步等。
-- **IMU 自动旋转（v1.1.0）**：仅四个 90° 档位，不是连续/自由角度；平放时相对开机或
-  上次正立角度跟踪，长时间可能有陀螺仪漂移；斜放取最近象限；没有开关设置；不使用
-  磁力计；快速摇晃会被冻结（不触发转屏）。首次构建方向相反，已反转映射并重新刷入，
-  **第二次实机确认待做**；Iris 截图不能判断物理方向。
+- **IMU 自动旋转（v1.1.1）**：仅四个 90° 档位；`|z|≥0.80` 的平放/斜放保持上一方向
+  （官方规则，不跟踪平放旋转）；无 gyro/磁力计支持；没有设置开关；未接入“触摸时
+  禁止旋转”门控；Iris 截图不能判断物理方向。180° 与平放保持未单独目视验证。
 - 静态标签为中文（品牌名、Token、字号单位等保留拉丁）；会话消息、活动条目、审批提示
   按电脑发来的 UTF-8 内容显示。中文覆盖限于上述 1,938 字字符集（1,803 汉字），生僻字/
   emoji 可能缺字；审批内超长文本最多 5 行并自动省略，无法滚动。
@@ -357,8 +365,8 @@ BMI270 (I2C0 0x69) ──app_orientation 50 Hz──▶ 目标角度 ──main�
   `--:--`，不会默认展示伪造数据。
 - 首轮实机验证了显示、触摸、BLE 配对/重连、实时 DSH 数据和旧版审批；第二轮验证了三页
   新版 UI 的启动、真实 DSH 用量页和 `a8_rle` 字体渲染；纯色版验证了连接页与持续数据
-  刷新；v1.1.0 验证了 BMI270 初始化、50 Hz 采样、朝向识别与 GSP 转屏调用，但**最终
-  方向映射与平放旋转/触摸跟随尚待复验**。**新版审批/配对码页的实机触摸回传、纯色版
+  刷新；v1.1.1 实机确认了 BMI270 原始轴识别、presenter 旋转与画面/触摸同步，并验证
+  0/90/270° 切换。**新版审批/配对码页的实机触摸回传、纯色版
   用量页实拍尚未重跑**。
   此前 USB/Iris 掉线疑与数据线有关（换线后恢复）；长时间稳定性、独立任务栈高水位与
   TE 调度问题仍待排查，详见两轮实机文档。

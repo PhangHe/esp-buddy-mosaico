@@ -147,8 +147,8 @@ lives in the build directory.
 - The firmware bundle is compiled with **`FONT_CODEC a8_rle`** through the
   project-local [`cmake/buddy_ui_bundle.cmake`](../../cmake/buddy_ui_bundle.cmake)
   adapter (Mosaico's wrapper does not forward `FONT_CODEC`). With RLE the new
-  `bundle.gspb` is **863,696 bytes**, `ui_apps.bin` 863,760 bytes, leaving
-  **184,816 bytes (17.6%)** of the 1 MiB `ui_apps` partition. With plain A8
+  `bundle.gspb` is **863,376 bytes**, `ui_apps.bin` 863,440 bytes, leaving
+  **185,136 bytes (17.7%)** of the 1 MiB `ui_apps` partition. With plain A8
   the same scene is ~1.5 MiB and would not fit. The layout still fits with
   default `a8` only if the 24px CJK charset is drastically reduced.
 - Characters outside the 24px charset will not render from dynamic state.

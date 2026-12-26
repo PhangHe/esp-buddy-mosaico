@@ -717,7 +717,7 @@ def build() -> dict:
     add_label(PAGE_CONNECTION, "transport_label", 24, 262, 200, 24, "传输", 16, MUTED, font=CJK)
     add_label(PAGE_CONNECTION, "transport_value", 24, 286, 210, 34, "BLE NUS · v2", 22, TEXT, font=LATIN_BOLD)
     add_label(PAGE_CONNECTION, "firmware_label", 252, 262, 204, 24, "固件", 16, MUTED, font=CJK)
-    add_label(PAGE_CONNECTION, "firmware_value", 252, 286, 204, 34, "Buddy 1.1.0", 22, TEXT, font=LATIN_BOLD)
+    add_label(PAGE_CONNECTION, "firmware_value", 252, 286, 204, 34, "Buddy 1.1.1", 22, TEXT, font=LATIN_BOLD)
 
     # ---- fixed footer
     add_box("footer", 0, 402, 480, 78, "#00000000", parent="main_layer")

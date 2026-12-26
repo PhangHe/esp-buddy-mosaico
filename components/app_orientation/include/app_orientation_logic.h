@@ -9,69 +9,57 @@ extern "C" {
 #endif
 
 /**
- * Pure (hardware-free) screen-orientation estimator.
+ * Pure (hardware-free) ESP-Mosaico screen-orientation estimator.
  *
- * Inputs are in the DISPLAY frame, in g and degrees/second:
- *   x = screen right, y = screen up, z = screen normal (towards the viewer).
- * At rest with the screen upright, proper acceleration is (0, +1, 0);
- * lying face up it is (0, 0, +1).
+ * This follows the official Vibe Mode orientation rule (see the Vibe Mode
+ * app_device/vibe_device.c): raw BMI270 acceleration decides the quarter turn;
+ * |z| must be below 0.80, the chosen in-plane axis must dominate the other by
+ * 1.7x, and a new candidate must stay unchanged for 300 ms.
  *
- * The estimated angle is the device's clockwise rotation from that upright
- * pose. An upright device (gravity in the x/y plane) supplies the absolute
- * angle; while lying flat the gyroscope tracks changes. Candidate quadrants
- * must remain still for `stable_ms`; a shake freezes the estimate so that it
- * does not turn the picture accidentally.
+ * This is the official Vibe Mode mapping verbatim. Buddy's GSP scene is
+ * upright in the same physical pose as Vibe Mode's UI (raw y > 0 is 0), so
+ * no frame offset is applied:
+ *
+ *   raw y > 0 ->   0 deg      raw x > 0 ->  90 deg
+ *   raw y < 0 -> 180 deg      raw x < 0 -> 270 deg
+ *
+ * Flat on a table, or between quadrants, keeps the last orientation (no
+ * gyroscope tracking): that is also the official behavior.
  */
 
 typedef struct {
-    /** Minimum in-plane gravity (g) needed to trust the accelerometer. */
-    float accel_xy_min_g;
-    /** Maximum |z| (g) for the accelerometer orientation estimate. */
-    float accel_z_max_g;
-    /** Per-sample correction towards the gravity-derived angle. */
-    float accel_correction;
-    /** Linear acceleration (| |a| - 1 g |) above which a sample is a shake. */
-    float shake_linear_g;
-    /** Gyro magnitude (dps) above which a sample is a shake. */
-    float shake_gyro_dps;
-    /** Maximum linear acceleration (g) for a resting orientation sample. */
-    float rest_linear_g;
-    /** Maximum gyro magnitude (dps) for a resting orientation sample. */
-    float rest_gyro_dps;
-    /** Ignore tiny gyro rates while flat (bias/noise deadband). */
-    float integrate_deadband_dps;
-    /** How long a quadrant must remain a resting candidate before emitting. */
+    /** |accel z| must be below this to read an in-plane orientation. */
+    float upright_z_max;
+    /** Dominant axis must exceed the other axis by this factor. */
+    float dominant_ratio;
+    /** How long the same candidate must hold before the rotation is accepted. */
     uint32_t stable_ms;
 } app_orientation_config_t;
 
 typedef struct {
-    float theta_deg;          /**< Continuous clockwise device angle, 0..360. */
-    int8_t candidate_quad;    /**< -1 when no resting candidate. */
+    uint16_t orientation;      /**< Currently applied presenter rotation, 0/90/180/270. */
+    uint16_t candidate;        /**< Latest candidate, 0/90/180/270. */
     uint32_t candidate_since_ms;
-    uint32_t last_update_ms;
-    uint16_t applied_cw_deg;  /**< Last commanded clockwise device rotation. */
-    uint32_t shake_events;
-    bool initialized;
-    bool shaking;
+    uint32_t accepted_events;
+    bool candidate_valid;
 } app_orientation_state_t;
 
-/** Defaults for the ESP-Mosaico screen (documented in the component README). */
+/** Defaults: z max 0.80, dominant ratio 1.7, 300 ms stability. */
 app_orientation_config_t app_orientation_default_config(void);
 
-/** Reset the estimator to upright (rotation 0) with no candidate. */
+/** Reset to orientation 0 (the official Vibe Mode upright) with no candidate. */
 void app_orientation_logic_init(app_orientation_state_t *state);
 
 /**
- * Feed one IMU sample. Returns true when a new settled quadrant is accepted.
- * *out_cw_deg is then 0/90/180/270: the device's clockwise rotation from
- * upright. The caller maps that angle to its display driver's convention.
+ * Feed one raw BMI270 accelerometer sample in g. Returns true when a new
+ * settled presenter rotation is accepted (out_rotation is then 0/90/180/270).
+ * Pass NULL for out_rotation if only state->orientation is needed.
  */
 bool app_orientation_logic_update(app_orientation_state_t *state,
                                   const app_orientation_config_t *config,
                                   float ax, float ay, float az,
-                                  float gx, float gy, float gz,
                                   uint32_t now_ms,
-                                  uint16_t *out_cw_deg);
+                                  uint16_t *out_rotation);
 
 #ifdef __cplusplus
 }

@@ -13,10 +13,10 @@ controller、字体与 `a8_rle` 构建适配一起刷入同一台 ESP-Mosaico �
 > 下文“17:53”章节的截图、渐变背景哈希与 BLE 首屏结果仍属于**第一版大字三页版**；
 > 纯色版是它的后续替换构建。
 
-> **v1.1.0（晚间）**：加入 BMI270 IMU 自动旋转；细节、方向校准与未复验项见
-> [`imu-auto-rotate.md`](imu-auto-rotate.md)。当前设备 `app_version=1.1.0`，
-> `boot_id=15031094739402044375`；纯色 UI/真实数据正常；自动旋转方向经一次用户
-> 反馈后已反转映射并重新刷入，**待第二次目视确认**。
+> **v1.1.1（晚间最终）**：按官方 Vibe Mode 源码重做 BMI270 自动旋转（presenter
+> rotation，官方原始轴映射），用户实机确认**画面与触摸都正常**。当前设备
+> `app_version=1.1.1`、`boot_id=17890924548277905316`；
+> 细节、踩坑过程与官方来源见 [`imu-auto-rotate.md`](imu-auto-rotate.md)。
 
 ## 构建与安装
 
@@ -126,16 +126,16 @@ controller、字体与 `a8_rle` 构建适配一起刷入同一台 ESP-Mosaico �
   `build/ui_apps.bin` 863,760 B（`d4f9fbf1…54f1b92`）、
   `build/buddy-system-update.irisfw` 1,892,968 B（`9b9a57b4…dd9e14da`）
 
-## v1.1.0：BMI270 自动旋转（晚间）
+## v1.1.0：BMI270 自动旋转的调试过程（历史）
 
-完整设计、日志与未复验项见 [`imu-auto-rotate.md`](imu-auto-rotate.md)。
+完整过程、官方来源和最终结果见 [`imu-auto-rotate.md`](imu-auto-rotate.md)。
 
-- 新增 `app_orientation`（BMI270 I2C0 0x69，50 Hz，纯逻辑 34 checks）与
+- 初版新增 `app_orientation`（BMI270 I2C0 0x69，50 Hz）与
   `app_display_rotate()`（GSP pause → BSP MADCTL/touch → resume → flush）；连接页固件
   标签升级为 `Buddy 1.1.0`，`project` 与 `CONFIG_APP_PROJECT_VER` 均为 1.1.0。
 - 构建/安装：`buddy.bin` 2,130,336 B SHA `126ab662…45d401a8`；`ui_apps.bin` 863,760 B
   SHA `4eedb73c…3f91e2eb`；`buddy-system-update.irisfw` 1,938,146 B SHA
-  `4b232694…22b4c54c`；两次 `system-update` 均 `succeeded` / healthy。当前
+  `4b232694…22b4c54c`；两次 `system-update` 均 `succeeded` / healthy。当时
   `app_version=1.1.0`、`boot_id=15031094739402044375`。
 - 首次方向测试：用户顺时针转 90° 后，日志
   `device=90 deg CW -> display=270 deg`、`CO5300 rotation set to 270`、GSP
@@ -144,5 +144,32 @@ controller、字体与 `a8_rle` 构建适配一起刷入同一台 ESP-Mosaico �
 - 已把映射改为 `display = device CW` 并重新刷机。日志确认新固件启动后 `theta≈6°`、
   显示 0°；用户选择先结束手动测试，**修正后的 90° 方向和平放陀螺仪旋转尚未再次
   目视确认**。Iris 截图是面板传输前的逻辑像素缓冲，不能验证 MADCTL 方向；需看实际面板。
-- 设备当前实拍状态页（`device-v110-status.png`，19:45，真实 DSH 数据）确认
+- 当时实拍状态页（`device-v110-status.png`，19:45，真实 DSH 数据）确认
   `app_version=1.1.0` 的纯色 UI、BLE 数据与 IMU 任务（日志每 5 s）都正常工作。
+
+## v1.1.1：官方 presenter rotation（最终）
+
+- **根因**：Vibe Mode / Claw 的官方旋转都在 `esp_display_presenter` 内完成
+  （`esp_display_presenter_set_rotation`，quiesce 后整屏刷新），**不旋转物理面板**；
+  官方映射为原始加速度 `y>0→0 / x>0→90 / y<0→180 / x<0→270`。我们此前用了 BSP
+  `bsp_display_set_rotation()`（MADCTL+touch）并额外加过 +90° 偏移，所以连续两次
+  实机都不对。
+- 改为：`app_display_init` 创建并借出 presenter；`app_display_rotate`：
+  GSP pause → presenter quiesce/set_rotation → GSP resume → flush；删掉 +90° 偏移。
+  GSP 触摸路径经 `esp_display_presenter_map_point` 同步旋转。
+- 构建：`buddy.bin` 2,105,184 B SHA `615e6f8f…fec1428`；`ui_apps.bin` 863,440 B
+  SHA `b3c2ccf0…8ec5f9d`；`buddy-system-update.irisfw` 1,922,310 B SHA
+  `6beeb11d…f872d9e4`；GSPB 863,376 B；`project`/`CONFIG_APP_PROJECT_VER`/连接页标签
+  均为 1.1.1。
+- 实机：`app_version=1.1.1`、`boot_id=17890924548277905316`（用户确认时为
+  `14928279159882716580`；之后仅 astyle 格式化并重建刷入，启动日志再次验证四向
+  rotation）；presenter 创建
+  `contract=PARTITION endpoint=te_compose`。启动移动日志验证
+  `raw(-1.10,-0.14,-0.24)→270°`、`raw(0.97,0.11,0.20)→90°`、
+  `raw(0.04,1.07,0.30)→0°`，并成功调用
+  `esp_display_presenter_set_rotation`（`presenter: runtime rotation=...`）。
+  用户确认官方正立（raw≈`(0.00,0.95,0.32)`，rotation 0）下**画面和触摸都正常**。
+- 实机截图：[`screenshots/device-v111-status.png`](screenshots/device-v111-status.png)；
+  Host 10/10、IMU 36 checks、`gspc diagnose` 0 条诊断。
+- 备注：期间多次 `system-update` 因 device data link 暂未就绪失败；`iris restart`
+  （或重插/开机）恢复后可正常刷入。数据线转动拉扯也会导致同样的 USB 掉线。

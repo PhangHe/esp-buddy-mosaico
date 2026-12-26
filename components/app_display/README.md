@@ -41,15 +41,27 @@ Recovery running if UI startup cannot proceed.
 Private helpers remain static in the source file. If private headers become
 necessary, put them under `private/` and declare only `PRIV_INCLUDE_DIRS`.
 
-## Runtime rotation (v1.1.0)
+## Runtime rotation (v1.1.1, official presenter path)
+
+`app_display_init()` creates one `esp_display_presenter` from the BSP display
+target and hands it to GSP through `esp_gsp_esp_lcd_config_t.presenter`
+(GSP borrows it; a borrowed presenter replaces the display target).
 
 `app_display_rotate(&ui, degrees)` is the serialized runtime-rotation path for
-IMU auto-rotate. It pauses GSP with `esp_gsp_esp_lcd_pause()`, calls
-`bsp_display_set_rotation()` (CO5300 MADCTL plus the CST9220 touch transform),
-resumes with `esp_gsp_esp_lcd_resume_paused()` and waits for the forced full
-redraw with `esp_gsp_flush()`. Call it from the application/display lifecycle
-task only; `main` owns that loop and takes targets from `app_orientation`.
-`degrees` is 0/90/180/270. Freeing GSP handles is never done here.
+IMU auto-rotate, following Vibe Mode's `factory_ui_rotate()`:
+
+1. `esp_gsp_esp_lcd_pause()` — stop GSP frames, drain presenter fences;
+2. `esp_display_presenter_quiesce()`;
+3. `esp_display_presenter_set_rotation(presenter, degrees)` — rotates the
+   panel transfer and touch mapping together inside the presenter;
+4. `esp_gsp_esp_lcd_resume_paused()` + `esp_gsp_flush()` — full redraw.
+
+It **does not call `bsp_display_set_rotation()`** and leaves the CO5300 MADCTL
+and BSP touch transform at rotation 0. GSP maps touch through
+`esp_display_presenter_map_point`, so touch follows the same orientation.
+Call from the application/display lifecycle task only; `main` owns that loop
+and takes targets from `app_orientation`. `degrees` is 0/90/180/270.
+Freeing GSP handles or the presenter is never done here.
 
 **Iris screenshots capture the GSP pixel buffer before panel transfer**, so
 they always show the logical upright image and cannot prove the physical

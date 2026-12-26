@@ -4,12 +4,15 @@
 
 #include "bsp/esp_mosaico.h"
 #include "esp_check.h"
+#include "esp_display_present.h"
 #include "esp_gsp.h"
 #include "esp_gsp_esp_lcd.h"
 #include "esp_log.h"
 #include "sdkconfig.h"
 
 static const char *TAG = "gsp_board";
+static struct esp_display_presenter *s_presenter;
+static uint16_t s_rotation_degrees;
 
 static esp_err_t board_display_init(esp_display_present_target_config_t *out_target)
 {
@@ -81,6 +84,23 @@ esp_err_t app_display_init(esp_gsp_esp_lcd_config_t *out_config)
     };
     ESP_RETURN_ON_ERROR(board_display_init(&config.display), TAG, "display initialization");
     ESP_RETURN_ON_ERROR(board_touch_init(&config.touch), TAG, "touch initialization");
+
+    /* Own the presenter so the IMU can use the official Vibe Mode rotation
+     * path: rotate inside the presenter (panel + touch transform together),
+     * leaving the physical CO5300 MADCTL at rotation 0. GSP borrows it. */
+    esp_display_presenter_config_t presenter_config = {
+        .width = BSP_LCD_H_RES,
+        .height = BSP_LCD_V_RES,
+        .pixel_format = ESP_DISPLAY_PRESENT_PIXEL_FORMAT_RGB565,
+        .max_damage_areas = 1,
+        .target = config.display,
+    };
+    ESP_RETURN_ON_ERROR(esp_display_presenter_create(&presenter_config, &s_presenter),
+                        TAG, "create display presenter");
+    config.presenter = s_presenter;
+    s_rotation_degrees = 0;
+    ESP_LOGI(TAG, "presenter created: rotation stays inside presenter; "
+             "CO5300 MADCTL remains at 0");
     *out_config = config;
     return ESP_OK;
 }
@@ -91,7 +111,9 @@ esp_err_t app_display_rotate(esp_gsp_handle_t *ui, uint16_t degrees)
                         "GSP handle is null");
     ESP_RETURN_ON_FALSE(degrees == 0u || degrees == 90u || degrees == 180u || degrees == 270u,
                         ESP_ERR_INVALID_ARG, TAG, "unsupported rotation %u", (unsigned)degrees);
-    if ((uint16_t)bsp_display_get_rotation() == degrees) {
+    ESP_RETURN_ON_FALSE(s_presenter != NULL, ESP_ERR_INVALID_STATE, TAG,
+                        "display presenter is not initialized");
+    if (s_rotation_degrees == degrees) {
         return ESP_OK;
     }
 
@@ -108,7 +130,14 @@ esp_err_t app_display_rotate(esp_gsp_handle_t *ui, uint16_t degrees)
         return err;
     }
 
-    err = bsp_display_set_rotation((bsp_display_rotation_t)degrees);
+    /* Official Vibe Mode path: quiesce the presenter and rotate inside it.
+     * This updates the panel and touch transform together; do not additionally
+     * rotate the physical panel via BSP MADCTL. */
+    err = esp_display_presenter_quiesce(s_presenter, 500u);
+    if (err == ESP_OK) {
+        err = esp_display_presenter_set_rotation(
+                  s_presenter, (esp_display_present_rotation_t)degrees);
+    }
     esp_gsp_handle_t resumed = NULL;
     const esp_err_t resume_err = esp_gsp_esp_lcd_resume_paused(pause, &resumed);
     if (resume_err != ESP_OK) {
@@ -121,10 +150,11 @@ esp_err_t app_display_rotate(esp_gsp_handle_t *ui, uint16_t degrees)
         *ui = resumed;
     }
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "set CO5300 rotation to %u failed: %s",
+        ESP_LOGE(TAG, "set presenter rotation to %u failed: %s",
                  (unsigned)degrees, esp_err_to_name(err));
         return err;
     }
+    s_rotation_degrees = degrees;
 
     const esp_err_t flush_err = esp_gsp_flush(*ui, 1000u);
     if (flush_err != ESP_GSP_OK) {
@@ -132,7 +162,7 @@ esp_err_t app_display_rotate(esp_gsp_handle_t *ui, uint16_t degrees)
                  (unsigned)degrees, (int)flush_err);
         return ESP_FAIL;
     }
-    ESP_LOGI(TAG, "display rotation set to %u deg (touch synchronized)",
+    ESP_LOGI(TAG, "presenter rotation set to %u deg (panel + touch transform)",
              (unsigned)degrees);
     return ESP_OK;
 }

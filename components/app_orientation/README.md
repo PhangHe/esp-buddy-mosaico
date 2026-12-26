@@ -1,119 +1,95 @@
 # app_orientation
 
-Device-only **IMU auto-rotate** for ESP Buddy on the ESP-Mosaico (v1.2).
-It reads the onboard Bosch BMI270 (I2C0 `0x69`) at 50 Hz and turns the
-CO5300 display + CST9220 touch transform so the picture stays upright as the
-board is tilted or turned.
+Device-only **IMU auto-rotate** for ESP Buddy on ESP-Mosaico (v1.2). It reads the
+onboard Bosch BMI270 (I2C0 `0x69`) at 50 Hz and rotates the display + touch
+through the **ESP display presenter**, following the official Vibe Mode
+implementation.
 
-Added in Buddy **v1.1.0** (2026-12-26). The pure estimator lives in
-[`app_orientation_logic.c`](app_orientation_logic.c); BSP access and the task
-are in [`app_orientation.c`](app_orientation.c). It has no ESP-IDF dependency
-and is covered by host tests.
+Reworked in **v1.1.1** (2026-12-26) after reviewing the official Vibe Mode
+source: rotation happens inside `esp_display_presenter`, not by changing CO5300
+MADCTL via the BSP. The CO5300 stays at rotation 0.
 
-## Behavior
+## Behavior (official Vibe Mode rule)
 
-- **Upright / held at an angle** (`in-plane gravity ≥ 0.50 g`): the
-  accelerometer gives the absolute orientation. A low-pass correction
-  (`0.18` per 50 Hz sample) follows the device as it is turned.
-- **Lying flat**: gravity carries no yaw, so the gyroscope Z rate is integrated
-  (`theta -= gz · dt`) relative to the angle at which the board was last
-  upright (or zero at boot). Turning a flat device on the desk therefore
-  follows too.
-- **Stability delay**: a new quadrant must be still (linear acceleration
-  ≤ 0.17 g, gyro ≤ 15 dps) for **700 ms** before the display is rotated.
-  Holding a quadrant does not repeat the command.
-- **Shake**: an acceleration impulse (`| |a| - 1 g | > 0.45 g`) or very fast
-  spin (> 500 dps) freezes the estimate and clears the candidate. A shake
-  never changes orientation; the previous quadrant is kept and the next still
-  placement is evaluated normally.
-- **Snap to quadrant**: the nearest 90° step is selected. A resting diagonal
-  placement selects the nearest of 0/90/180/270. Lying flat at boot is a valid
-  starting point; that pose is the 0° reference until an upright pose gives an
-  absolute angle.
-- **Runtime display path**: the main task owns the display lifecycle. It takes
-  the queued target and calls `app_display_rotate()`:
-  `esp_gsp_esp_lcd_pause()` → `bsp_display_set_rotation()` (CO5300 MADCTL +
-  touch transform) → `esp_gsp_esp_lcd_resume_paused()` → `esp_gsp_flush()`.
-  This avoids MADCTL changes racing GSP's flush/TE path. Up to three attempts
-  are made if GSP is briefly busy.
-- **No UI state is reset**: the selected page, prompt/result layer and BLE
-  connection remain intact; only the panel/touch orientation changes.
+Raw BMI270 acceleration, no coordinate remap:
 
-## Axes and BSP rotation direction
+| Raw accelerometer | Presenter rotation |
+|---|---:|
+| `y > 0` | **0°** (official upright) |
+| `x > 0` | 90° |
+| `y < 0` | 180° |
+| `x < 0` | 270° |
 
-BSP and ESP-Mosaico-Claw document the BMI270 as mounted **90° clockwise
-relative to the display**. Convert the sensor frame into the display frame:
+- Read only when `|z| < 0.80` (device standing/tilted, not flat).
+- The chosen in-plane axis must dominate the other by **1.7×**; otherwise hold.
+- A new candidate must stay unchanged for **300 ms**; otherwise hold.
+- Flat on a table or diagonal placements keep the last orientation; there is
+  **no gyro tracking** (official Vibe Mode behavior).
+- No explicit touch gate yet: GSP's input path is internal, unlike Vibe Mode's
+  own `vibe_device_policy`. Rotation only happens after 300 ms of still
+  placement; adding a GSP-level input gate remains a possible refinement.
+- A settle/rotation does not reset Buddy state (page, prompt, BLE link).
 
-```
-display right  = +sensor Y      display up   = -sensor X      display out = +sensor Z
-display gx     = +sensor gy     display gy   = -sensor gx     display gz  = +sensor gz
-```
+This is the **same mapping as official `vibe_device.c`**, with no extra offset.
+Earlier v1.1.0 drafts assumed Buddy's logical 0° was the boot pose (raw x<0)
+and later added a +90° offset; a bench test at raw y>0 with presenter 90° put
+the header on the right edge, confirming the direct official mapping is correct.
 
-At rest in the normal upright pose the display-frame acceleration is
-`(0, +1, 0) g`; face-up on a table is `(0, 0, +1) g`. The estimator's
-`theta` is the device's clockwise rotation from that pose.
+## Rotation path (official presenter path)
 
-Bench calibration on the v1.2 board (2026-12-26) showed that after a 90°
-clockwise device rotation, `BSP_DISPLAY_ROTATE_270` left the header on the
-right edge, while `BSP_DISPLAY_ROTATE_90` made it upright. The BSP angle tracks
-the device's clockwise rotation directly:
+`app_display_init()` creates one `esp_display_presenter` from the BSP display
+target and passes it through `esp_gsp_esp_lcd_config_t.presenter` (GSP borrows
+it; the display target is ignored by GSP in that mode). `app_display_rotate()`
+does, on the display lifecycle task:
 
-```
-display rotation = theta
-```
+1. `esp_gsp_esp_lcd_pause()` — stop GSP frames and drain presenter fences;
+2. `esp_display_presenter_quiesce()`;
+3. `esp_display_presenter_set_rotation(presenter, degrees)` — updates the
+   logical-to-physical pixel transform and the touch mapping together;
+4. `esp_gsp_esp_lcd_resume_paused()` — GSP redraws a full frame;
+5. `esp_gsp_flush()`.
 
-`bsp_display_set_rotation()` also applies the matching touch mirror/swap so
-GSP's logical 480×480 touch coordinates stay aligned with the picture.
+It never calls `bsp_display_set_rotation()`; the CO5300 MADCTL and BSP touch
+transform stay at rotation 0. GSP's touch adapter (`esp_gsp_esp_lcd.c`) maps
+points through `esp_display_presenter_map_point`, so the present rotation is
+applied to touch input as well. This matches Vibe Mode's comment: *“Rotation
+stays inside the presenter so transfer and touch transforms share one
+orientation. Do not additionally rotate the physical panel.”*
 
-## API and threading
+The main task remains the single display lifecycle owner: the orientation task
+only queues a target angle; `app_main()` takes it and calls
+`app_display_rotate()` with up to three attempts.
+
+## API
 
 ```c
 esp_err_t app_orientation_start(void);
 bool app_orientation_take_rotation(uint16_t *degrees, uint32_t timeout_ms);
 ```
 
-- `app_orientation_start()` is called once from `app_main()` after display
-  initialization. It initializes/starts the BMI270, creates a one-entry target
-  queue and a 4 KiB, priority-3 task. Failure is non-fatal: the caller logs it
-  and continues without auto-rotate.
-- The orientation task never touches GSP or the panel. It only queues the
-  target angle via `xQueueOverwrite`.
-- `app_orientation_take_rotation()` blocks the main task; `app_main()` then
-  calls `app_display_rotate()` and logs the result.
-- BMI270 and touch share the mainboard I2C bus; both use the ESP-IDF I2C master
-  bus driver. Touch reads happen in GSP's input path. Keep this in mind if
-  changing sampling rates.
-- The task logs its first raw sample, every settled orientation, a shake
-  notice and a 5 s diagnostic line (`theta`, target, applied display rotation,
-  accel and gyro) for field debugging.
+`app_orientation_start()` initializes/starts the BMI270 and creates a 4 KiB,
+priority-3 task and one-slot queue. Failure is non-fatal; the app continues
+without auto-rotate. The task logs the first raw sample, every settled
+orientation, and a 5 s raw-accel/current/candidate line.
 
-## Tuning
-
-All thresholds are in `app_orientation_default_config()`:
-
-| Setting | Default | Meaning |
-|---|---:|---|
-| `accel_xy_min_g` | 0.50 g | trust gravity for absolute angle above this in-plane value |
-| `accel_z_max_g` | 0.85 g | ignore accelerometer angle when more face-up/down than this |
-| `accel_correction` | 0.18 / sample | gravity correction at 50 Hz |
-| `shake_linear_g` | 0.45 g | linear impulse considered a shake |
-| `shake_gyro_dps` | 500 dps | fast spin considered a shake |
-| `rest_linear_g` | 0.17 g | rest gate for candidate timer |
-| `rest_gyro_dps` | 15 dps | rest gate for candidate timer |
-| `integrate_deadband_dps` | 1.5 dps | flat-mode gyro bias deadband |
-| `stable_ms` | 700 ms | dwell before a new quadrant is accepted |
+The pure estimator (`app_orientation_logic.c`) has no ESP-IDF dependency:
+`app_orientation_logic_update(state, config, ax, ay, az, now_ms, &rotation)`
+returns true only when a new settled rotation is accepted. Config defaults:
+`upright_z_max=0.80`, `dominant_ratio=1.7`, `stable_ms=300`.
 
 ## Verification
 
-- Pure estimator: `python tests/run_orientation_logic.py` (34 checks) covers
-  upright quadrants, flat gyro turns, partial turns, shake rejection and
-  near-boundary placement.
-- Device: first v1.1.0 build detected four orientations and executed the GSP
-  rotation path, but the direction was reversed (header on the right after a
-  CW 90° turn). The mapping was flipped and re-flashed; a second physical
-  confirmation is pending. Logs and evidence: `docs/imu-auto-rotate.md` and
-  `docs/real-device-test-2026-12-26.md`.
-- Known limits: only four 90° screen orientations (no free rotation /
-  compass); flat mode is relative to boot or the last upright pose; face-down
-  placement is not a usable viewing pose; there is no settings toggle yet;
-  magnetometers and the vibration motor are not used by this feature.
+- `python tests/run_orientation_logic.py`: **36 checks, 0 failures** — initial
+  official upright and official-270 boot pose, all four quadrants, 300 ms
+  dwell, flat hold, dominant-axis hysteresis, |z| gate, candidate reset and
+  jitter.
+- Bench logs (2026-12-26): presenter created (`contract=PARTITION
+  endpoint=te_compose mode=te_compose`); `presenter: runtime rotation=90`;
+  `gsp_board: presenter rotation set to 90 deg (panel + touch transform)`;
+  `mosaico_buddy: screen rotated to 90 deg`. No CO5300 rotation call.
+- First presenter test with the +90 offset at raw `y>0` put the header on the
+  right edge. The offset was removed and the build re-flashed; final visual
+  confirmation is recorded in `docs/imu-auto-rotate.md`.
+- Known limits: four 90° steps only, flat holds last orientation, no settings
+  toggle, no gyro/magnetometer, no GSP input gate yet. Iris screenshots show
+  the logical pre-panel buffer and cannot verify physical orientation.

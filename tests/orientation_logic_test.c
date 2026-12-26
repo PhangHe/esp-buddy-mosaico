@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 /*
- * Host-side regression tests for the pure IMU orientation estimator.
- * No ESP-IDF headers are needed; build with tests/run_orientation_logic.py.
+ * Host-side regression tests for the official Vibe Mode BMI270 orientation
+ * rule (raw axes, 1.7x dominant ratio, |z|<0.80, 300 ms stability).
  */
-#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -40,176 +39,179 @@ static void harness_init(harness_t *h)
     h->emissions = 0;
 }
 
-/* Accelerometer in the display frame for a device turned `cw` degrees. */
-static void upright_accel(float cw, float *ax, float *ay, float *az)
+static void feed(harness_t *h, float ax, float ay, float az, uint32_t duration_ms)
 {
-    const float r = cw * 0.01745329252f;
-    *ax = -sinf(r);
-    *ay = cosf(r);
-    *az = 0.0f;
-}
-
-static bool feed_until(harness_t *h, float ax, float ay, float az,
-                       float gz, uint32_t duration_ms, unsigned *emissions)
-{
-    const unsigned before = h->emissions;
     for (uint32_t t = 0; t < duration_ms; t += STEP_MS) {
         h->now_ms += STEP_MS;
         uint16_t target = 0;
         if (app_orientation_logic_update(&h->state, &h->config,
-                                         ax, ay, az, 0.0f, 0.0f, gz,
-                                         h->now_ms, &target)) {
+                                         ax, ay, az, h->now_ms, &target)) {
             h->last_target = target;
             h->emissions++;
         }
     }
-    if (emissions != NULL) {
-        *emissions = h->emissions - before;
-    }
-    return h->emissions != before;
 }
 
-static void feed_upright(harness_t *h, float cw, uint32_t duration_ms, unsigned *emissions)
+/* Raw readings for the official table: y>0=0, x>0=90, y<0=180, x<0=270. */
+static void feed_raw(harness_t *h, uint16_t rotation, uint32_t duration_ms)
 {
-    float ax, ay, az;
-    upright_accel(cw, &ax, &ay, &az);
-    (void)feed_until(h, ax, ay, az, 0.0f, duration_ms, emissions);
+    switch (rotation) {
+    case 0:
+        feed(h, 0.02f, 0.99f, 0.02f, duration_ms);       /* y > 0 */
+        break;
+    case 90:
+        feed(h, 0.99f, 0.02f, 0.02f, duration_ms);       /* x > 0 */
+        break;
+    case 180:
+        feed(h, -0.02f, -0.99f, 0.02f, duration_ms);     /* y < 0 */
+        break;
+    case 270:
+    default:
+        feed(h, -0.99f, 0.02f, 0.02f, duration_ms);      /* x < 0 */
+        break;
+    }
 }
 
-static void test_upright_quadrants(void)
+static void test_initial_pose(void)
 {
     harness_t h;
     harness_init(&h);
-    unsigned n = 0;
 
-    feed_upright(&h, 0.0f, 1500u, &n);
-    CHECK(n == 0u);
-    CHECK(h.last_target == 0u);
+    /* Official Vibe Mode upright (raw y>0) is rotation 0. */
+    feed_raw(&h, 0, 1000u);
+    CHECK(h.emissions == 0u);
+    CHECK(h.state.orientation == 0u);
 
-    feed_upright(&h, 90.0f, 1800u, &n);
-    CHECK(n == 1u);
-    CHECK(h.last_target == 90u);
-    CHECK(h.state.applied_cw_deg == 90u);
-
-    feed_upright(&h, 180.0f, 1800u, &n);
-    CHECK(n == 1u);
-    CHECK(h.last_target == 180u);
-
-    feed_upright(&h, 270.0f, 1800u, &n);
-    CHECK(n == 1u);
+    /* Our earlier boot pose (raw x<0) is official 270, not 0. */
+    harness_init(&h);
+    feed_raw(&h, 270, 280u);
+    CHECK(h.emissions == 0u); /* 300 ms has not elapsed yet */
+    feed_raw(&h, 270, 40u);
+    CHECK(h.emissions == 1u);
     CHECK(h.last_target == 270u);
-
-    feed_upright(&h, 0.0f, 1800u, &n);
-    CHECK(n == 1u);
-    CHECK(h.last_target == 0u);
-
-    /* Holding a settled quadrant must not repeat the rotation. */
-    feed_upright(&h, 0.0f, 1500u, &n);
-    CHECK(n == 0u);
+    CHECK(h.state.orientation == 270u);
 }
 
-static void test_flat_gyro_turns(void)
+static void test_four_quadrants(void)
 {
     harness_t h;
     harness_init(&h);
-    unsigned n = 0;
 
-    /* Flat at boot: the current pose is the reference, no event. */
-    feed_until(&h, 0.0f, 0.0f, 1.0f, 0.0f, 1500u, &n);
-    CHECK(n == 0u);
-
-    /* Turn clockwise on the table: gyro z is negative. */
-    feed_until(&h, 0.0f, 0.0f, 1.0f, -120.0f, 750u, &n);
-    CHECK(n == 0u); /* still moving / candidate cooling down */
-    feed_until(&h, 0.0f, 0.0f, 1.0f, 0.0f, 1200u, &n);
-    CHECK(n == 1u);
-    CHECK(h.last_target == 90u);
-
-    /* Turn back counter-clockwise to the reference. */
-    feed_until(&h, 0.0f, 0.0f, 1.0f, 120.0f, 750u, &n);
-    feed_until(&h, 0.0f, 0.0f, 1.0f, 0.0f, 1200u, &n);
-    CHECK(n == 1u);
-    CHECK(h.last_target == 0u);
-}
-
-static void test_flat_partial_turn_holds(void)
-{
-    harness_t h;
-    harness_init(&h);
-    unsigned n = 0;
-
-    feed_until(&h, 0.0f, 0.0f, 1.0f, 0.0f, 300u, &n);
-    /* ~22.5 degrees: nearest quadrant is still 0. */
-    feed_until(&h, 0.0f, 0.0f, 1.0f, -45.0f, 500u, &n);
-    feed_until(&h, 0.0f, 0.0f, 1.0f, 0.0f, 1200u, &n);
-    CHECK(n == 0u);
-    CHECK(h.last_target == 0u);
-
-    /* Another 22.5 degrees reaches the next quadrant. */
-    feed_until(&h, 0.0f, 0.0f, 1.0f, -45.0f, 500u, &n);
-    feed_until(&h, 0.0f, 0.0f, 1.0f, 0.0f, 1200u, &n);
-    CHECK(n == 1u);
-    CHECK(h.last_target == 90u);
-}
-
-static void test_shake_is_ignored(void)
-{
-    harness_t h;
-    harness_init(&h);
-    unsigned n = 0;
-
-    feed_upright(&h, 0.0f, 1500u, &n);
-    CHECK(n == 0u);
-
-    /* A clear acceleration impulse is a shake, not a new placement. */
-    for (uint32_t t = 0; t < 400u; t += STEP_MS) {
-        h.now_ms += STEP_MS;
-        uint16_t target = 0;
-        if (app_orientation_logic_update(&h.state, &h.config,
-                                         0.0f, 2.2f, 0.0f, 0.0f, 0.0f, 0.0f,
-                                         h.now_ms, &target)) {
-            h.last_target = target;
-            h.emissions++;
-        }
-    }
-    CHECK(h.state.shaking);
-    CHECK(h.state.shake_events > 0u);
+    feed_raw(&h, 0, 400u);
     CHECK(h.emissions == 0u);
 
-    feed_upright(&h, 0.0f, 1200u, &n);
-    CHECK(n == 0u);
+    feed_raw(&h, 90, 80u);
+    CHECK(h.emissions == 0u); /* brief movement must not rotate */
+    feed_raw(&h, 90, 300u);
+    CHECK(h.emissions == 1u);
+    CHECK(h.last_target == 90u);
+
+    feed_raw(&h, 180, 340u);
+    CHECK(h.emissions == 2u);
+    CHECK(h.last_target == 180u);
+
+    feed_raw(&h, 270, 340u);
+    CHECK(h.emissions == 3u);
+    CHECK(h.last_target == 270u);
+
+    feed_raw(&h, 0, 340u);
+    CHECK(h.emissions == 4u);
     CHECK(h.last_target == 0u);
 
-    /* The estimator still works after the shake. */
-    feed_upright(&h, 180.0f, 1800u, &n);
-    CHECK(n == 1u);
-    CHECK(h.last_target == 180u);
+    /* Holding a settled orientation never repeats. */
+    feed_raw(&h, 0, 800u);
+    CHECK(h.emissions == 4u);
+    CHECK(h.state.accepted_events == 4u);
 }
 
-static void test_upright_rejects_tiny_tilt(void)
+static void test_flat_holds(void)
 {
     harness_t h;
     harness_init(&h);
-    unsigned n = 0;
+    feed_raw(&h, 90, 400u);
+    CHECK(h.emissions == 1u);
+    CHECK(h.state.orientation == 90u);
 
-    /* 25 degrees from upright: closest quadrant is still 0. */
-    feed_upright(&h, 25.0f, 1600u, &n);
-    CHECK(n == 0u);
-    CHECK(h.last_target == 0u);
+    /* Flat on a table: xy rotation must be ignored; keep 90. */
+    feed(&h, 0.99f, 0.0f, 0.99f, 1000u);
+    CHECK(h.emissions == 1u);
+    CHECK(h.state.orientation == 90u);
 
-    /* 65 degrees from upright: nearest quadrant is 90. */
-    feed_upright(&h, 65.0f, 1800u, &n);
-    CHECK(n == 1u);
+    /* Back upright on y<0: absolute quadrant takes over again. */
+    feed_raw(&h, 180, 340u);
+    CHECK(h.emissions == 2u);
+    CHECK(h.last_target == 180u);
+}
+
+static void test_dominant_ratio(void)
+{
+    harness_t h;
+    harness_init(&h);
+    feed_raw(&h, 0, 400u);
+
+    /* Diagonal: neither axis dominates by 1.7x; hold 0. */
+    feed(&h, 0.7f, 0.7f, 0.1f, 1000u);
+    CHECK(h.emissions == 0u);
+
+    /* x now dominates 1.7x -> 90. */
+    feed(&h, 0.95f, 0.30f, 0.1f, 340u);
+    CHECK(h.emissions == 1u);
     CHECK(h.last_target == 90u);
+}
+
+static void test_z_window(void)
+{
+    harness_t h;
+    harness_init(&h);
+    /* |z| = 0.81 > 0.80: no quadrant reading, even with x > 0. */
+    feed(&h, 0.80f, 0.0f, 0.81f, 800u);
+    CHECK(h.emissions == 0u);
+    CHECK(h.state.orientation == 0u);
+
+    /* |z| = 0.79 < 0.80 with x > 0 -> 90 after 300 ms. */
+    feed(&h, 0.80f, 0.0f, 0.79f, 340u);
+    CHECK(h.emissions == 1u);
+    CHECK(h.last_target == 90u);
+}
+
+static void test_candidate_reset(void)
+{
+    harness_t h;
+    harness_init(&h);
+    feed_raw(&h, 0, 400u);
+
+    /* Almost-but-not-quite stable x>0: 260 ms then back. */
+    feed_raw(&h, 90, 260u);
+    feed_raw(&h, 0, 200u);
+    CHECK(h.emissions == 0u);
+
+    /* A short pulse later must start a fresh 300 ms timer. */
+    feed_raw(&h, 90, 320u);
+    CHECK(h.emissions == 1u);
+    CHECK(h.last_target == 90u);
+}
+
+static void test_jitter_does_not_turn(void)
+{
+    harness_t h;
+    harness_init(&h);
+    for (int i = 0; i < 10; ++i) {
+        feed_raw(&h, 90, 100u);
+        feed_raw(&h, 270, 100u);
+    }
+    CHECK(h.emissions == 0u);
+    CHECK(h.state.orientation == 0u);
 }
 
 int main(void)
 {
-    test_upright_quadrants();
-    test_flat_gyro_turns();
-    test_flat_partial_turn_holds();
-    test_shake_is_ignored();
-    test_upright_rejects_tiny_tilt();
+    test_initial_pose();
+    test_four_quadrants();
+    test_flat_holds();
+    test_dominant_ratio();
+    test_z_window();
+    test_candidate_reset();
+    test_jitter_does_not_turn();
 
     printf("orientation_logic_test: %d checks, %d failure(s)\n", s_checks, s_failures);
     return s_failures == 0 ? 0 : 1;
