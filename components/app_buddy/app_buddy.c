@@ -19,6 +19,9 @@
 #define RESULT_TICKS 15U
 #define APP_BUDDY_PAGE_COUNT 3U
 #define BATTERY_LOW_PERCENT 20U
+#define SETTINGS_BRIGHTNESS_MIN 20U
+#define SETTINGS_BRIGHTNESS_MAX 100U
+#define SETTINGS_BRIGHTNESS_DEFAULT 80U
 
 typedef esp_err_t (*buddy_text_setter_t)(esp_gsp_handle_t, const char *);
 typedef esp_err_t (*buddy_visibility_setter_t)(esp_gsp_handle_t, bool);
@@ -81,6 +84,11 @@ struct app_buddy {
     bool want_pairing;
     bool want_prompt;
     bool want_result;
+    bool settings_drawer_active;
+    bool settings_input_enabled;
+    bool page_flow_enabled;
+    app_buddy_settings_t settings;
+    app_buddy_settings_listener_t settings_listener;
 
     char message[MESSAGE_CACHE_BYTES];
     char entry_text[ENTRY_CACHE_BYTES];
@@ -101,6 +109,7 @@ struct app_buddy {
     char wait_pill_text[WAIT_PILL_CACHE_BYTES];
     char result_title_text[RESULT_CACHE_BYTES];
     char page_indicator_text[PAGE_INDICATOR_CACHE_BYTES];
+    char brightness_label_text[8];
     char battery_value_text[8];
     char battery_charging_text[24];
     char battery_low_text[24];
@@ -166,12 +175,52 @@ static void apply_visibility(struct app_buddy *buddy, bool *shown, bool visible,
     }
 }
 
+/* PageFlow and Drawer are structural gesture candidates: they need explicit
+ * enabled state rather than relying on another layer covering them. The
+ * settings edge pull is allowed only on an awake main page; while the Drawer
+ * is moving/open, the underlying horizontal PageFlow is disabled so a swipe
+ * cannot change pages underneath the modal sheet. */
+static void apply_interaction_gates(struct app_buddy *buddy)
+{
+    const bool awake = !buddy->screen_asleep;
+    const bool main_awake = buddy->want_main && awake;
+    const bool enable_settings = main_awake;
+    if (buddy->settings_input_enabled != enable_settings) {
+        const esp_err_t err = gsp_buddy_settings_drawer_set_enabled(buddy->ui, enable_settings);
+        if (err == ESP_OK) {
+            buddy->settings_input_enabled = enable_settings;
+        } else {
+            note_error(buddy, err);
+        }
+    }
+    const bool enable_flow = main_awake && !buddy->settings_drawer_active;
+    if (buddy->page_flow_enabled != enable_flow) {
+        const esp_err_t err = gsp_buddy_pages_set_enabled(buddy->ui, enable_flow);
+        if (err == ESP_OK) {
+            buddy->page_flow_enabled = enable_flow;
+        } else {
+            note_error(buddy, err);
+        }
+    }
+}
+
 /* Effective layer visibility = the latest logical state AND awake. Sleep hides
  * every interactive layer and raises the pure-black sleep layer; cached wants
  * let the AI key restore the correct layer immediately on wake. */
 static void apply_screen_layers(struct app_buddy *buddy)
 {
     const bool awake = !buddy->screen_asleep;
+    /* A main-page overlay (waiting/pairing/prompt/result) must not reveal an
+     * open settings sheet through its transparent background. Close it
+     * immediately when the logical main page goes away; sleep keeps it for
+     * wake. */
+    if (!buddy->want_main && buddy->settings_drawer_active) {
+        const esp_err_t close_err = esp_gsp_drawer_close(
+                                        buddy->ui, GSP_BUDDY_OBJ_KEY_SETTINGS_DRAWER, false);
+        if (close_err != ESP_OK) {
+            note_error(buddy, close_err);
+        }
+    }
     apply_visibility(buddy, &buddy->shown_sleep, buddy->screen_asleep,
                      gsp_buddy_sleep_layer_set_visible);
     apply_visibility(buddy, &buddy->shown_main, buddy->want_main && awake,
@@ -186,6 +235,89 @@ static void apply_screen_layers(struct app_buddy *buddy)
                      gsp_buddy_result_layer_set_visible);
     buddy->main_visible = buddy->want_main && awake;
     buddy->prompt_interactive = buddy->want_prompt && awake;
+    apply_interaction_gates(buddy);
+}
+
+static uint8_t clamp_brightness_event(uint32_t value)
+{
+    if (value < SETTINGS_BRIGHTNESS_MIN) {
+        return SETTINGS_BRIGHTNESS_MIN;
+    }
+    if (value > SETTINGS_BRIGHTNESS_MAX) {
+        return SETTINGS_BRIGHTNESS_MAX;
+    }
+    return (uint8_t)value;
+}
+
+static void apply_brightness_label(struct app_buddy *buddy)
+{
+    char text[8];
+    (void)snprintf(text, sizeof(text), "%u%%", (unsigned)buddy->settings.brightness);
+    apply_text(buddy, buddy->brightness_label_text, sizeof(buddy->brightness_label_text),
+               text, gsp_buddy_brightness_value_set_text);
+}
+
+static void handle_brightness_event(struct app_buddy *buddy, uint32_t value, bool commit)
+{
+    buddy->settings.brightness = clamp_brightness_event(value);
+    apply_brightness_label(buddy);
+    if (commit) {
+        if (buddy->settings_listener.brightness_commit != NULL) {
+            buddy->settings_listener.brightness_commit(buddy->settings_listener.ctx,
+                                                       buddy->settings.brightness);
+        }
+    } else if (buddy->settings_listener.brightness_preview != NULL) {
+        buddy->settings_listener.brightness_preview(buddy->settings_listener.ctx,
+                                                    buddy->settings.brightness);
+    }
+}
+
+static void handle_haptic_switch_event(struct app_buddy *buddy)
+{
+    bool checked = buddy->settings.haptics;
+    const esp_err_t err = gsp_buddy_haptic_switch_get_checked(buddy->ui, &checked);
+    if (err != ESP_OK) {
+        note_error(buddy, err);
+        return;
+    }
+    buddy->settings.haptics = checked;
+    if (buddy->settings_listener.haptics_changed != NULL) {
+        buddy->settings_listener.haptics_changed(buddy->settings_listener.ctx, checked);
+    }
+}
+
+static void handle_sound_switch_event(struct app_buddy *buddy)
+{
+    bool checked = buddy->settings.sound;
+    const esp_err_t err = gsp_buddy_sound_switch_get_checked(buddy->ui, &checked);
+    if (err != ESP_OK) {
+        note_error(buddy, err);
+        return;
+    }
+    buddy->settings.sound = checked;
+    if (buddy->settings_listener.sound_changed != NULL) {
+        buddy->settings_listener.sound_changed(buddy->settings_listener.ctx, checked);
+    }
+}
+
+/* Drawer component events arrive after driver updates. Treat any non-idle or
+ * open state as active so PageFlow stays disabled until the sheet is fully
+ * closed again. */
+static void on_component_event(esp_gsp_handle_t ui, const esp_gsp_component_event_t *event,
+                               void *ctx)
+{
+    (void)ui;
+    struct app_buddy *buddy = ctx;
+    if (buddy == NULL || event == NULL || event->key != GSP_BUDDY_OBJ_KEY_SETTINGS_DRAWER) {
+        return;
+    }
+    const bool active = event->state.value != 0U || event->state.target != 0U ||
+                        event->state.dragging || event->state.settling;
+    if (buddy->settings_drawer_active == active) {
+        return;
+    }
+    buddy->settings_drawer_active = active;
+    apply_interaction_gates(buddy);
 }
 
 static void format_compact(uint64_t value, char *out, size_t cap)
@@ -384,14 +516,31 @@ static void on_ui_event(esp_gsp_handle_t ui, const esp_gsp_event_t *event, void 
     if (!buddy || !event) {
         return;
     }
+    if (gsp_buddy_event_is_brightness_preview(event)) {
+        handle_brightness_event(buddy, event->arg, false);
+        return;
+    }
+    if (gsp_buddy_event_is_brightness_commit(event)) {
+        handle_brightness_event(buddy, event->arg, true);
+        return;
+    }
+    if (gsp_buddy_event_is_haptic_switch_changed(event)) {
+        handle_haptic_switch_event(buddy);
+        return;
+    }
+    if (gsp_buddy_event_is_sound_switch_changed(event)) {
+        handle_sound_switch_event(buddy);
+        return;
+    }
     if (gsp_buddy_event_is_page_prev(event)) {
-        if (buddy->main_visible && buddy->current_page > 0U) {
+        if (buddy->main_visible && !buddy->settings_drawer_active && buddy->current_page > 0U) {
             request_page(buddy, buddy->current_page - 1U);
         }
         return;
     }
     if (gsp_buddy_event_is_page_next(event)) {
-        if (buddy->main_visible && buddy->current_page + 1U < APP_BUDDY_PAGE_COUNT) {
+        if (buddy->main_visible && !buddy->settings_drawer_active &&
+                buddy->current_page + 1U < APP_BUDDY_PAGE_COUNT) {
             request_page(buddy, buddy->current_page + 1U);
         }
         return;
@@ -678,6 +827,34 @@ bool app_buddy_screen_asleep(app_buddy_handle_t handle)
     return handle != NULL && handle->screen_asleep;
 }
 
+void app_buddy_set_settings(app_buddy_handle_t handle, const app_buddy_settings_t *settings)
+{
+    struct app_buddy *buddy = handle;
+    if (buddy == NULL || settings == NULL) {
+        return;
+    }
+    app_buddy_settings_t next = *settings;
+    next.brightness = clamp_brightness_event(next.brightness);
+    buddy->settings = next;
+    apply_brightness_label(buddy);
+    note_error(buddy, gsp_buddy_brightness_slider_set_value(buddy->ui, next.brightness));
+    note_error(buddy, gsp_buddy_haptic_switch_set_checked(buddy->ui, next.haptics));
+    note_error(buddy, gsp_buddy_sound_switch_set_checked(buddy->ui, next.sound));
+}
+
+void app_buddy_set_settings_listener(app_buddy_handle_t handle,
+                                     const app_buddy_settings_listener_t *listener)
+{
+    if (handle == NULL) {
+        return;
+    }
+    if (listener != NULL) {
+        handle->settings_listener = *listener;
+    } else {
+        memset(&handle->settings_listener, 0, sizeof(handle->settings_listener));
+    }
+}
+
 bool app_buddy_take_action(app_buddy_handle_t handle, app_buddy_action_t *out_action)
 {
     struct app_buddy *buddy = handle;
@@ -721,8 +898,24 @@ esp_gsp_err_t app_buddy_create(esp_gsp_handle_t ui, app_buddy_handle_t *out_hand
     }
     buddy->ui = ui;
     buddy->last_error = ESP_OK;
-    const esp_gsp_err_t err = esp_gsp_on_event(ui, on_ui_event, buddy);
+    buddy->settings = (app_buddy_settings_t) {
+        .brightness = SETTINGS_BRIGHTNESS_DEFAULT,
+        .haptics = true,
+        .sound = true,
+    };
+    /* The generated scene starts with Drawer and PageFlow enabled. Seed the
+     * gate caches from that so a first apply while asleep/waiting actually
+     * issues the disable command instead of treating it as a no-op. */
+    buddy->settings_input_enabled = true;
+    buddy->page_flow_enabled = true;
+    esp_gsp_err_t err = esp_gsp_on_event(ui, on_ui_event, buddy);
     if (err != ESP_GSP_OK) {
+        free(buddy);
+        return err;
+    }
+    err = esp_gsp_on_component_event(ui, on_component_event, buddy);
+    if (err != ESP_GSP_OK) {
+        (void)esp_gsp_on_event(ui, NULL, NULL);
         free(buddy);
         return err;
     }
@@ -739,7 +932,11 @@ esp_gsp_err_t app_buddy_destroy(app_buddy_handle_t *handle)
     if (!buddy) {
         return ESP_GSP_OK;
     }
-    const esp_gsp_err_t err = esp_gsp_on_event(buddy->ui, NULL, NULL);
+    esp_gsp_err_t err = esp_gsp_on_event(buddy->ui, NULL, NULL);
+    if (err != ESP_GSP_OK) {
+        return err;
+    }
+    err = esp_gsp_on_component_event(buddy->ui, NULL, NULL);
     if (err != ESP_GSP_OK) {
         return err;
     }

@@ -163,6 +163,17 @@
       "hidden": true
     },
     {
+      "type": "container",
+      "parent_name": "main_layer",
+      "name": "settings_pull_handle",
+      "x": 216,
+      "y": 8,
+      "w": 48,
+      "h": 4,
+      "bg_color": "#34445E",
+      "radius": 2
+    },
+    {
       "type": "page_flow",
       "parent_name": "main_layer",
       "name": "pages",
@@ -175,6 +186,7 @@
       "axis": "horizontal",
       "cyclic": false,
       "bar_height": 0,
+      "enabled": true,
       "pages": [
         "page_status",
         "page_usage",
@@ -884,7 +896,7 @@
       "y": 286,
       "w": 204,
       "h": 34,
-      "text": "Buddy 1.3.0",
+      "text": "Buddy 1.4.0",
       "font_size": 22,
       "fg_color": "#F3F6FD",
       "font": "fonts/DejaVuSans-Bold.ttf"
@@ -1117,6 +1129,316 @@
       "font_size": 28,
       "fg_color": "#73829A",
       "font": "fonts/DejaVuSans-Bold.ttf",
+      "text_align": "center"
+    },
+    {
+      "type": "drawer",
+      "parent": -1,
+      "name": "settings_drawer",
+      "x": 0,
+      "y": 0,
+      "w": 480,
+      "h": 480,
+      "edge": "top",
+      "open": false,
+      "bg_color": "#0B0F17",
+      "enabled": true
+    },
+    {
+      "type": "container",
+      "parent_name": "settings_drawer",
+      "name": "settings_handle",
+      "x": 208,
+      "y": 14,
+      "w": 64,
+      "h": 5,
+      "bg_color": "#3D4E68",
+      "radius": 3
+    },
+    {
+      "type": "label",
+      "parent_name": "settings_drawer",
+      "name": "settings_title",
+      "x": 24,
+      "y": 28,
+      "w": 120,
+      "h": 48,
+      "text": "设置",
+      "font_size": 31,
+      "fg_color": "#F3F6FD",
+      "font": "fonts/SourceHanSansSC-Buddy-Bold.otf"
+    },
+    {
+      "type": "label",
+      "parent_name": "settings_drawer",
+      "name": "settings_caption",
+      "x": 96,
+      "y": 44,
+      "w": 120,
+      "h": 20,
+      "text": "SETTINGS",
+      "font_size": 13,
+      "fg_color": "#73829A",
+      "font": "fonts/DejaVuSans-Bold.ttf"
+    },
+    {
+      "type": "label",
+      "parent_name": "settings_drawer",
+      "name": "settings_close_hint",
+      "x": 316,
+      "y": 42,
+      "w": 140,
+      "h": 26,
+      "text": "上滑收起",
+      "font_size": 16,
+      "fg_color": "#A7B3C8",
+      "font": "fonts/SourceHanSansSC-Buddy.otf",
+      "text_align": "right"
+    },
+    {
+      "type": "container",
+      "parent_name": "settings_drawer",
+      "name": "settings_divider",
+      "x": 24,
+      "y": 92,
+      "w": 432,
+      "h": 1,
+      "bg_color": "#2C3A52",
+      "radius": 0
+    },
+    {
+      "type": "label",
+      "parent_name": "settings_drawer",
+      "name": "brightness_label",
+      "x": 24,
+      "y": 108,
+      "w": 200,
+      "h": 32,
+      "text": "显示亮度",
+      "font_size": 22,
+      "fg_color": "#F3F6FD",
+      "font": "fonts/SourceHanSansSC-Buddy.otf"
+    },
+    {
+      "type": "label",
+      "parent_name": "settings_drawer",
+      "name": "brightness_value",
+      "x": 336,
+      "y": 104,
+      "w": 120,
+      "h": 36,
+      "text": "80%",
+      "font_size": 24,
+      "fg_color": "#F3F6FD",
+      "font": "fonts/DejaVuSans-Bold.ttf",
+      "dynamic": [
+        "text"
+      ],
+      "bind": "brightness_value_bind",
+      "font_charset": "0123456789% ",
+      "text_align": "right"
+    },
+    {
+      "type": "slider",
+      "parent_name": "settings_drawer",
+      "name": "brightness_slider",
+      "x": 24,
+      "y": 148,
+      "w": 432,
+      "h": 44,
+      "min": 20,
+      "max": 100,
+      "value": 80,
+      "track_size": 12,
+      "radius": 21,
+      "bg_color": "#202B40",
+      "fg_color": "#8EA7FF",
+      "knob_color": "#F3F6FD",
+      "events": [
+        {
+          "event": "value",
+          "action": "call",
+          "callback": "brightness_preview"
+        },
+        {
+          "event": "release",
+          "action": "call",
+          "callback": "brightness_commit"
+        }
+      ]
+    },
+    {
+      "type": "label",
+      "parent_name": "settings_drawer",
+      "name": "brightness_min",
+      "x": 24,
+      "y": 194,
+      "w": 60,
+      "h": 20,
+      "text": "20%",
+      "font_size": 13,
+      "fg_color": "#73829A",
+      "font": "fonts/DejaVuSans-Bold.ttf",
+      "font_charset": "0123456789% "
+    },
+    {
+      "type": "label",
+      "parent_name": "settings_drawer",
+      "name": "brightness_max",
+      "x": 396,
+      "y": 194,
+      "w": 60,
+      "h": 20,
+      "text": "100%",
+      "font_size": 13,
+      "fg_color": "#73829A",
+      "font": "fonts/DejaVuSans-Bold.ttf",
+      "font_charset": "0123456789% ",
+      "text_align": "right"
+    },
+    {
+      "type": "container",
+      "parent_name": "settings_drawer",
+      "name": "settings_divider2",
+      "x": 24,
+      "y": 224,
+      "w": 432,
+      "h": 1,
+      "bg_color": "#2C3A52",
+      "radius": 0
+    },
+    {
+      "type": "container",
+      "parent_name": "settings_drawer",
+      "name": "haptic_card",
+      "x": 24,
+      "y": 236,
+      "w": 432,
+      "h": 84,
+      "bg_color": "#141D2E",
+      "radius": 18,
+      "border_color": "#2F3D56",
+      "border_width": 1
+    },
+    {
+      "type": "label",
+      "parent_name": "haptic_card",
+      "name": "haptic_label",
+      "x": 22,
+      "y": 12,
+      "w": 260,
+      "h": 30,
+      "text": "到达震动",
+      "font_size": 22,
+      "fg_color": "#F3F6FD",
+      "font": "fonts/SourceHanSansSC-Buddy.otf"
+    },
+    {
+      "type": "label",
+      "parent_name": "haptic_card",
+      "name": "haptic_desc",
+      "x": 22,
+      "y": 46,
+      "w": 300,
+      "h": 24,
+      "text": "审批到达时两下短震",
+      "font_size": 16,
+      "fg_color": "#A7B3C8",
+      "font": "fonts/SourceHanSansSC-Buddy.otf"
+    },
+    {
+      "type": "toggle",
+      "parent_name": "haptic_card",
+      "name": "haptic_switch",
+      "x": 336,
+      "y": 22,
+      "w": 76,
+      "h": 40,
+      "checked": true,
+      "track_size": 36,
+      "bg_color": "#2A3850",
+      "fg_color": "#64E4AC",
+      "knob_color": "#F3F6FD",
+      "events": [
+        {
+          "event": "click",
+          "action": "call",
+          "callback": "haptic_switch_changed"
+        }
+      ]
+    },
+    {
+      "type": "container",
+      "parent_name": "settings_drawer",
+      "name": "sound_card",
+      "x": 24,
+      "y": 330,
+      "w": 432,
+      "h": 84,
+      "bg_color": "#141D2E",
+      "radius": 18,
+      "border_color": "#2F3D56",
+      "border_width": 1
+    },
+    {
+      "type": "label",
+      "parent_name": "sound_card",
+      "name": "sound_label",
+      "x": 22,
+      "y": 12,
+      "w": 260,
+      "h": 30,
+      "text": "提示音",
+      "font_size": 22,
+      "fg_color": "#F3F6FD",
+      "font": "fonts/SourceHanSansSC-Buddy.otf"
+    },
+    {
+      "type": "label",
+      "parent_name": "sound_card",
+      "name": "sound_desc",
+      "x": 22,
+      "y": 46,
+      "w": 300,
+      "h": 24,
+      "text": "审批到达时三连提示音",
+      "font_size": 16,
+      "fg_color": "#A7B3C8",
+      "font": "fonts/SourceHanSansSC-Buddy.otf"
+    },
+    {
+      "type": "toggle",
+      "parent_name": "sound_card",
+      "name": "sound_switch",
+      "x": 336,
+      "y": 22,
+      "w": 76,
+      "h": 40,
+      "checked": true,
+      "track_size": 36,
+      "bg_color": "#2A3850",
+      "fg_color": "#64E4AC",
+      "knob_color": "#F3F6FD",
+      "events": [
+        {
+          "event": "click",
+          "action": "call",
+          "callback": "sound_switch_changed"
+        }
+      ]
+    },
+    {
+      "type": "label",
+      "parent_name": "settings_drawer",
+      "name": "settings_footer",
+      "x": 24,
+      "y": 436,
+      "w": 432,
+      "h": 24,
+      "text": "设置自动保存 · 上滑收起",
+      "font_size": 16,
+      "fg_color": "#73829A",
+      "font": "fonts/SourceHanSansSC-Buddy.otf",
       "text_align": "center"
     },
     {

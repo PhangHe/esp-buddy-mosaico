@@ -41,6 +41,8 @@ DSH profile is touched.
 | `sim/battery_charging.json` | `battery_charging` | Top bar shows `充电 76%`; normal percent and low labels hidden. |
 | `sim/battery_invalid.json` | `battery_invalid` | Gauge unavailable: `battery_value` shows `--`, charging/low hidden. |
 | `sim/asleep.json` | `asleep` | AI-key sleep state: `sleep_layer` visible, every interactive layer/page hidden. |
+| `sim/settings.json` | *(default)* | Pull down top edge → Drawer open; horizontal swipe/tap underneath ignored; slider to 20 with `brightness_commit`; both switches off; swipe up → closed, still on the status page. |
+| `sim/settings_prompt.json` | *(default)* | Open settings, wait for the simulated approval: Drawer auto-closes, prompt layer visible. |
 | `sim/pairing.json` | `pairing` | Pairing layer, large 428 913 passkey card and title; waiting/main hidden. |
 | `sim/waiting.json` | `waiting` | Waiting layer with 等待连接 title and 正在广播 pill; main hidden. |
 | `sim/auto_cycle.json` | *(default)* | Automatic 2.5 s first prompt, allow, 3 s later a second prompt, deny, then a third prompt (long Chinese). Exercises the default demo timeline end to end (~15 s). |
@@ -101,7 +103,7 @@ The Host simulator sets `battery_valid/percent/charging` in
 stages above cover 12 % low, 76 % charging and invalid. The simulator cannot
 play audio or vibrate, so the approval cue is verified on the device (see
 `docs/feedback-and-battery.md`); its trigger only depends on a new live prompt
-id in `app_buddy_ble.c`. `tests/run_sim_scenarios.py` now runs 14 scenarios.
+id in `app_buddy_ble.c`. `tests/run_sim_scenarios.py` now runs 16 scenarios.
 
 ## AI-key sleep layer (v1.3.0)
 
@@ -111,3 +113,15 @@ scenario asserts `sleep_layer` is visible and main/waiting/prompt/result/page
 layers are hidden. Hardware press/release debounce, touch blocking and the
 approval auto-wake path are verified on the device; see
 `docs/ai-key-sleep.md` and `components/app_controls/README.md`.
+
+## Settings drawer (v1.4.0)
+
+`sim/settings.json` drives the native GSP Drawer with coordinate drags from
+the top edge, a horizontal drag across the drawer header, an empty-callback tap
+where the main page's Next arrow sits, both toggles, a slider drag to the far
+left endpoint, and an upward drag to close. Assertions cover the toggle/slider
+properties, `brightness_commit` arg 20, and the status page still being active
+after close. `sim/settings_prompt.json` waits for the automatic demo prompt
+and asserts the drawer returns to 0 while the prompt layer appears.
+Hardware brightness/NVS persistence and toggles suppressing the arrival cue
+are verified on the device; see `docs/settings.md`.

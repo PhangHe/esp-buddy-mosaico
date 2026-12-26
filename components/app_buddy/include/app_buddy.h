@@ -71,6 +71,23 @@ typedef struct {
     const char *prompt_id;              /**< Tap-time prompt id, borrowed until the next accepted action or destroy. */
 } app_buddy_action_t;
 
+/** User-adjustable device settings shown in the swipe-down settings drawer. */
+typedef struct {
+    uint8_t brightness; /**< Display brightness percentage (20..100). */
+    bool haptics;       /**< Approval-arrival vibration enabled. */
+    bool sound;         /**< Approval-arrival chime enabled. */
+} app_buddy_settings_t;
+
+/** Settings callbacks. They run on the GSP render task; keep them short and
+ * hand hardware work (brightness pause/resume, NVS writes) to the owner. */
+typedef struct {
+    void (*brightness_preview)(void *ctx, uint8_t percent);
+    void (*brightness_commit)(void *ctx, uint8_t percent);
+    void (*haptics_changed)(void *ctx, bool enabled);
+    void (*sound_changed)(void *ctx, bool enabled);
+    void *ctx;
+} app_buddy_settings_listener_t;
+
 /** Create a controller for ui and register button callbacks; caller owns *out_handle.
  * ui/out_handle must be non-NULL. Returns ESP_GSP_OK or a GSP error and clears on failure. */
 esp_gsp_err_t app_buddy_create(esp_gsp_handle_t ui, app_buddy_handle_t *out_handle);
@@ -99,6 +116,15 @@ void app_buddy_set_screen_asleep(app_buddy_handle_t handle, bool asleep);
 
 /** Return the current sleep-layer state (false before the first toggle). */
 bool app_buddy_screen_asleep(app_buddy_handle_t handle);
+
+/** Set the initial or restored UI state for brightness and the two switches.
+ * Call after create and before showing the drawer; does not invoke callbacks. */
+void app_buddy_set_settings(app_buddy_handle_t handle, const app_buddy_settings_t *settings);
+
+/** Register (or clear, with NULL) callbacks for user changes in Settings.
+ * Invoked from the render task after the control state has changed. */
+void app_buddy_set_settings_listener(app_buddy_handle_t handle,
+                                     const app_buddy_settings_listener_t *listener);
 
 #ifdef __cplusplus
 }

@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "app_settings.h"
 #include "bsp/esp_mosaico.h"
 #include "esp_check.h"
 #include "esp_codec_dev.h"
@@ -104,10 +105,15 @@ static int16_t chime_sample(uint32_t frame)
     return (int16_t)(sample * 32767.0f);
 }
 
-static void play_approval_cue(esp_codec_dev_handle_t speaker, bool motor_ready)
+static void play_approval_cue(esp_codec_dev_handle_t speaker, bool motor_ready,
+                              bool use_haptics, bool use_audio)
 {
+    if (!use_haptics && !use_audio) {
+        ESP_LOGI(TAG, "approval cue skipped: haptics and sound are both off");
+        return;
+    }
     bool audio_ready = false;
-    if (speaker != NULL) {
+    if (use_audio && speaker != NULL) {
         esp_codec_dev_sample_info_t sample_info = {
             .sample_rate = CUE_SAMPLE_RATE,
             .bits_per_sample = 16,
@@ -133,9 +139,10 @@ static void play_approval_cue(esp_codec_dev_handle_t speaker, bool motor_ready)
 
     while (frame < CUE_TOTAL_FRAMES) {
         const uint32_t elapsed_ms = (uint32_t)((esp_timer_get_time() - start_us) / 1000);
-        const bool want_motor = (elapsed_ms < HAPTIC_FIRST_END_MS) ||
-                                (elapsed_ms >= HAPTIC_SECOND_START_MS &&
-                                 elapsed_ms < HAPTIC_SECOND_END_MS);
+        const bool want_motor = use_haptics &&
+                                ((elapsed_ms < HAPTIC_FIRST_END_MS) ||
+                                 (elapsed_ms >= HAPTIC_SECOND_START_MS &&
+                                  elapsed_ms < HAPTIC_SECOND_END_MS));
         if (want_motor != motor_on) {
             set_motor(want_motor, &motor_ready);
             motor_on = want_motor;
@@ -175,7 +182,7 @@ static void play_approval_cue(esp_codec_dev_handle_t speaker, bool motor_ready)
         }
     }
     ESP_LOGI(TAG, "approval cue played: haptic=%s audio=%s%s",
-             motor_ready ? "yes" : "no", audio_ready ? "yes" : "no",
+             (use_haptics && motor_ready) ? "yes" : "no", audio_ready ? "yes" : "no",
              write_failed ? " (speaker write failed)" : "");
 }
 
@@ -203,7 +210,9 @@ static void cue_task(void *arg)
     for (;;) {
         if (xQueueReceive(s_cue_queue, &event, portMAX_DELAY) == pdTRUE &&
                 event == CUE_APPROVAL) {
-            play_approval_cue(speaker, motor_ready);
+            app_settings_t settings;
+            app_settings_get(&settings);
+            play_approval_cue(speaker, motor_ready, settings.haptics, settings.sound);
         }
     }
 }

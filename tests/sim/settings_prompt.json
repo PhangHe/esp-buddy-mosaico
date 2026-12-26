@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "timeout_seconds": 60,
+  "steps": [
+    {"action": "wait", "frames": 20},
+    {"action": "drag", "x1": 240, "y1": 2, "x2": 240, "y2": 320},
+    {"action": "wait_component", "name": "settings_drawer", "value": 1, "max_frames": 120},
+    {"action": "wait_visible", "name": "prompt_layer", "visible": true, "max_frames": 200},
+    {"action": "wait_component", "name": "settings_drawer", "value": 0, "max_frames": 120},
+    {"action": "expect_visible", "name": "prompt_layer", "visible": true},
+    {"action": "expect_visible", "name": "settings_drawer", "visible": false},
+    {"action": "screenshot", "file": "settings-prompt.png"}
+  ]
+}

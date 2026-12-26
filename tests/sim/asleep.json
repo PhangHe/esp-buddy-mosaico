@@ -9,6 +9,11 @@
     {"action": "expect_visible", "name": "prompt_layer", "visible": false},
     {"action": "expect_visible", "name": "result_layer", "visible": false},
     {"action": "expect_visible", "name": "page_status", "visible": false},
+    {"action": "drag", "x1": 240, "y1": 2, "x2": 240, "y2": 320},
+    {"action": "wait", "frames": 20},
+    {"action": "expect_visible", "name": "sleep_layer", "visible": true},
+    {"action": "expect_visible", "name": "main_layer", "visible": false},
+    {"action": "expect_visible", "name": "settings_drawer", "visible": false},
     {"action": "screenshot", "file": "asleep.png"}
   ]
 }

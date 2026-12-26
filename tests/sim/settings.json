@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "timeout_seconds": 60,
+  "steps": [
+    {"action": "wait", "frames": 20},
+    {"action": "drag", "x1": 240, "y1": 2, "x2": 240, "y2": 320},
+    {"action": "wait_component", "name": "settings_drawer", "value": 1, "max_frames": 120},
+    {"action": "screenshot", "file": "settings.png"},
+    {"action": "drag", "x1": 430, "y1": 60, "x2": 40, "y2": 60},
+    {"action": "wait", "frames": 10},
+    {"action": "tap", "x": 433, "y": 428, "callbacks": []},
+    {"action": "tap", "name": "haptic_switch", "callbacks": ["haptic_switch_changed"]},
+    {"action": "wait_property", "name": "haptic_switch", "property": "checked", "value": false},
+    {"action": "tap", "name": "sound_switch", "callbacks": ["sound_switch_changed"]},
+    {"action": "wait_property", "name": "sound_switch", "property": "checked", "value": false},
+    {"action": "drag", "x1": 336, "y1": 170, "x2": 4, "y2": 170},
+    {"action": "wait_callback", "name": "brightness_commit"},
+    {"action": "wait_property", "name": "brightness_slider", "property": "value", "value": 20},
+    {"action": "screenshot", "file": "settings-changed.png"},
+    {"action": "drag", "x1": 240, "y1": 430, "x2": 240, "y2": 80},
+    {"action": "wait_component", "name": "settings_drawer", "value": 0, "max_frames": 120},
+    {"action": "expect_visible", "name": "page_status", "visible": true},
+    {"action": "screenshot", "file": "settings-closed.png"}
+  ]
+}

@@ -8,11 +8,16 @@
 #include "esp_gsp.h"
 #include "esp_gsp_esp_lcd.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
 #include "sdkconfig.h"
 
 static const char *TAG = "gsp_board";
 static struct esp_display_presenter *s_presenter;
 static uint16_t s_rotation_degrees;
+static portMUX_TYPE s_brightness_lock = portMUX_INITIALIZER_UNLOCKED;
+static uint8_t s_pending_brightness;
+static bool s_brightness_pending;
+static int s_brightness_percent = -1;
 
 static esp_err_t board_display_init(esp_display_present_target_config_t *out_target)
 {
@@ -164,5 +169,89 @@ esp_err_t app_display_rotate(esp_gsp_handle_t *ui, uint16_t degrees)
     }
     ESP_LOGI(TAG, "presenter rotation set to %u deg (panel + touch transform)",
              (unsigned)degrees);
+    return ESP_OK;
+}
+
+esp_err_t app_display_request_brightness(uint8_t percent)
+{
+    ESP_RETURN_ON_FALSE(percent <= 100U, ESP_ERR_INVALID_ARG, TAG,
+                        "brightness %u out of range", (unsigned)percent);
+    taskENTER_CRITICAL(&s_brightness_lock);
+    s_pending_brightness = percent;
+    s_brightness_pending = true;
+    taskEXIT_CRITICAL(&s_brightness_lock);
+    return ESP_OK;
+}
+
+bool app_display_take_brightness(uint8_t *out_percent)
+{
+    if (out_percent == NULL) {
+        return false;
+    }
+    bool available = false;
+    uint8_t percent = 0;
+    taskENTER_CRITICAL(&s_brightness_lock);
+    if (s_brightness_pending) {
+        percent = s_pending_brightness;
+        s_brightness_pending = false;
+        available = true;
+    }
+    taskEXIT_CRITICAL(&s_brightness_lock);
+    if (!available || (int)percent == s_brightness_percent) {
+        return false;
+    }
+    *out_percent = percent;
+    return true;
+}
+
+esp_err_t app_display_set_brightness(esp_gsp_handle_t *ui, uint8_t percent)
+{
+    ESP_RETURN_ON_FALSE(ui != NULL && *ui != NULL, ESP_ERR_INVALID_ARG, TAG,
+                        "GSP handle is null");
+    ESP_RETURN_ON_FALSE(percent <= 100U, ESP_ERR_INVALID_ARG, TAG,
+                        "brightness %u out of range", (unsigned)percent);
+    if ((int)percent == s_brightness_percent) {
+        return ESP_OK;
+    }
+
+    esp_gsp_esp_lcd_pause_t *pause = NULL;
+    esp_err_t err = esp_gsp_esp_lcd_pause(*ui, 1000u, &pause);
+    if (err != ESP_OK) {
+        if (pause != NULL) {
+            esp_gsp_handle_t recovered = NULL;
+            const esp_err_t recover_err = esp_gsp_esp_lcd_resume_paused(pause, &recovered);
+            ESP_LOGW(TAG, "resume after failed brightness pause: %s", esp_err_to_name(recover_err));
+        }
+        ESP_LOGW(TAG, "pause GSP before brightness %u failed: %s",
+                 (unsigned)percent, esp_err_to_name(err));
+        return err;
+    }
+
+    err = bsp_display_brightness_set((int)percent);
+    esp_gsp_handle_t resumed = NULL;
+    const esp_err_t resume_err = esp_gsp_esp_lcd_resume_paused(pause, &resumed);
+    if (resume_err != ESP_OK) {
+        ESP_LOGE(TAG, "resume GSP after brightness %u failed: %s",
+                 (unsigned)percent, esp_err_to_name(resume_err));
+        return resume_err;
+    }
+    if (resumed != NULL && resumed != *ui) {
+        ESP_LOGW(TAG, "GSP handle changed across pause/resume; using resumed handle");
+        *ui = resumed;
+    }
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "set CO5300 brightness to %u failed: %s",
+                 (unsigned)percent, esp_err_to_name(err));
+        return err;
+    }
+    s_brightness_percent = percent;
+
+    const esp_err_t flush_err = esp_gsp_flush(*ui, 1000u);
+    if (flush_err != ESP_GSP_OK) {
+        ESP_LOGW(TAG, "flush after brightness %u failed: %d",
+                 (unsigned)percent, (int)flush_err);
+        return ESP_FAIL;
+    }
+    ESP_LOGI(TAG, "display brightness set to %u%%", (unsigned)percent);
     return ESP_OK;
 }

@@ -51,7 +51,7 @@ state stays in implementation files. No application component includes `main`.
   generated setters are the controller contract.
 - The Mosaico `ui_apps` partition is exactly 1 MiB (`0x100000`). The current
   large-type three-page UI (solid `#0B0F17` background, no orbs) produces an
-  868,944-byte GSPB and an 869,008-byte `ui_apps.bin` (179,568 bytes / 17.1%
+  884,048-byte GSPB and an 884,112-byte `ui_apps.bin` (164,464 bytes / 15.7%
   headroom), using `FONT_CODEC a8_rle`
   through the project-local `cmake/buddy_ui_bundle.cmake` adapter. The Mosaico
   wrapper does not forward `FONT_CODEC`; if you replace that adapter, keep RLE
@@ -73,7 +73,7 @@ state stays in implementation files. No application component includes `main`.
 
 ## Verification
 
-- Host: `python tests/run_sim_scenarios.py` (all fourteen scenarios must pass) and
+- Host: `python tests/run_sim_scenarios.py` (all sixteen scenarios must pass) and
   `python mosaico.py project sim --project projects/buddy --headless --duration 1`.
   Use `BUDDY_DEMO_STAGE=dashboard|prompt|prompt_long|stale_prompt|context_over|battery_low|battery_charging|battery_invalid|asleep|pairing|waiting` for state
   screenshots. Inspect PNGs for clipping/overlap; scenario assertions do not
@@ -115,4 +115,14 @@ state stays in implementation files. No application component includes `main`.
   hidden and controller input guards are false. It is display sleep, not MCU
   deep sleep: BLE/IMU/battery/approval cue keep running. New live prompt ids
   auto-wake the screen before the cue. Do not add touch-wake or keep prompt
-  interactive while asleep. Object count is now 118.
+  interactive while asleep. Object count was 118 before the settings drawer.
+- Settings drawer (v1.4.0+): GSP native `drawer` (top edge, full 480 px sheet)
+  with brightness slider (20..100), arrival-haptics and arrival-sound toggles.
+  `app_buddy` owns the UI events; `app_buddy_set_settings_listener` forwards to
+  `main`, which persists via `components/app_settings` NVS `buddy_settings` and
+  queues brightness to `app_display_request_brightness` for the display
+  lifecycle task (pause → `bsp_display_brightness_set` → resume/flush). Keep
+  Drawer/PageFlow enabled-gating via `on_component_event`; do not allow edge
+  pull on prompt/waiting/pairing or asleep. New prompts close an open drawer.
+  Never add page-turn/allow-deny sounds or haptics; switches only gate the
+  approval-arrival cue. Object count is now 140.

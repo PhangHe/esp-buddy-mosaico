@@ -65,6 +65,23 @@ Freeing GSP handles or the presenter is never done here.
 
 **Iris screenshots capture the GSP pixel buffer before panel transfer**, so
 they always show the logical upright image and cannot prove the physical
-MADCTL/touch rotation. Verify auto-rotate by looking at the panel (and tapping
-both arrows after rotation); use the `app_orientation` logs to see `theta` and
-the applied BSP angle.
+touch rotation. Verify auto-rotate by looking at the panel (and tapping both
+arrows after rotation); use the `app_orientation` logs to see raw acceleration
+and the presenter rotation.
+
+## Brightness (v1.4.0)
+
+`app_display_request_brightness(percent)` is a non-blocking thread-safe inbox:
+the GSP slider callback posts the latest preview/commit value (0..100) and
+coalesces earlier previews. Only the display lifecycle task calls
+`app_display_take_brightness()` and `app_display_set_brightness()`:
+
+1. `esp_gsp_esp_lcd_pause()`;
+2. `bsp_display_brightness_set(percent)` (CO5300 register 0x51);
+3. `esp_gsp_esp_lcd_resume_paused()` — full redraw;
+4. `esp_gsp_flush()`.
+
+The same main loop serializes brightness and orientation pause/resume. Repeated
+values equal to the last applied brightness are skipped. Brightness does not
+change rotation/touch state; the saved value is applied once after boot via
+the same inbox from `main`. `app_display` does not access NVS.

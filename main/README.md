@@ -7,11 +7,15 @@ state, or exported headers.
 Startup:
 
 1. `esp_iris_boot_probe()` (non-fatal), `nvs_flash_init()` (no erase on failure),
-   and `iris_ota_support_start()` so Recovery stays reachable.
+   `app_settings_start()` (load saved brightness/haptics/sound; defaults on
+   failure), and `iris_ota_support_start()` so Recovery stays reachable.
 2. Load the deployable GSP bundle with `ui_bundle_open()`, initialize the
    CO5300 panel/touch policy with `app_display_init()`, start GSP, attach Iris
    screen mirroring.
-3. `app_buddy_create()` registers the shared UI controller and button callbacks.
+3. `app_buddy_create()` registers the shared UI controller, action callbacks and
+   Drawer component events. `main` registers the settings listener, restores
+   `app_buddy_set_settings()` from `app_settings`, and queues the saved initial
+   brightness via `app_display_request_brightness()`.
 4. `app_feedback_start()` starts the optional battery task and the motor/ES8311
    approval-cue task (v1.2.0). Failure only logs; BLE/UI continue.
 5. `app_controls_start(ui, controller)` (v1.3.0) polls the AI key from a 20 ms
@@ -22,7 +26,10 @@ Startup:
    BLE setup, `app_main` stays alive as the display lifecycle task: it takes
    the orientation target from `app_orientation_take_rotation()` and calls
    `app_display_rotate()` (GSP pause → presenter quiesce/set_rotation →
-   resume/flush; no BSP MADCTL rotation).
+   resume/flush; no BSP MADCTL rotation). The same loop takes queued brightness
+   values and calls `app_display_set_brightness()` (pause → CO5300 0x51 via BSP
+   → resume/flush). Slider previews coalesce; release persists via
+   `app_settings_set_brightness()`.
    This is the only task allowed to serialize display lifecycle changes.
 8. If NVS or BLE startup fails, main logs the ESP-IDF error and applies an
    `APP_BUDDY_LINK_UNAVAILABLE` snapshot so the panel explains the fault; GSP
@@ -61,5 +68,8 @@ Verification by scope:
 - v1.3.0 adds the AI-key sleep/wake toggle (`app_controls`, sleep layer); a new
   live approval while asleep auto-wakes the screen before the cue. See
   [`../docs/ai-key-sleep.md`](../docs/ai-key-sleep.md).
+- v1.4.0 adds the swipe-down Settings drawer (brightness 20..100, arrival
+  haptics/sound toggles) backed by `app_settings` NVS and the brightness
+  display-lifecycle queue. See [`../docs/settings.md`](../docs/settings.md).
 - Do not install to a board again, or change the DSH profile, without the user's
   explicit approval.

@@ -25,6 +25,11 @@ never block BLE, touch, display or rotation.
   - `--` when the gauge is unavailable.
   Low battery is display-only (no sound/haptic). Threshold lives in
   `app_buddy.c` (`BATTERY_LOW_PERCENT`).
+- **User switches (v1.4.0)**: before each cue the task reads `app_settings`:
+  `haptics=false` suppresses the motor pulses, `sound=false` skips opening /
+  writing the speaker. Both off logs `approval cue skipped`; the cue still
+  consumes the queued event. The switches only affect approval arrivals;
+  page turns, allow and deny remain silent/haptic-free.
 - Approvals arrived during audio/haptic setup stay queued (queue depth 4).
 
 ## Hardware
@@ -55,7 +60,7 @@ by `app_buddy_ble.c`'s 10 Hz UI tick. UI writes remain on the GSP render task.
 
 - Host simulator: `dashboard` (82 % normal), `battery_low` (12 %), `battery_charging`
   (76 % charging), `battery_invalid` (`--`), `asleep` and all other scenarios pass
-  (14/14).
+  (16/16).
 - Hardware: installation and real cue confirmation are recorded in
   `docs/real-device-test-2026-12-26.md` and `docs/feedback-and-battery.md`.
 - Known limits: no brightness/screen-timeout changes in this release; no

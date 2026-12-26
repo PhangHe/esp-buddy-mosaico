@@ -23,10 +23,15 @@ controller、字体与 `a8_rle` 构建适配一起刷入同一台 ESP-Mosaico �
 > `4327544420366026791`；astyle 格式化后重建复刷），顶栏显示 `100%`；用户确认
 > 到达反馈正常，翻页/允许/拒绝无额外反馈。见 [`feedback-and-battery.md`](feedback-and-battery.md)。
 >
-> **v1.3.0（当前）**：加 AI 键息屏/唤醒、息屏触摸屏蔽与审批到达自动亮屏。
-> 当前设备 `app_version=1.3.0`、`boot_id=17551654675912553480`（用户确认时
+> **v1.3.0**：加 AI 键息屏/唤醒、息屏触摸屏蔽与审批到达自动亮屏。
+> 当时设备 `app_version=1.3.0`、`boot_id=17551654675912553480`（用户确认时
 > `6232313881005826334`；仅 astyle 格式化重建复刷）；用户确认三项均正常。
 > 见 [`ai-key-sleep.md`](ai-key-sleep.md)。
+>
+> **v1.4.0（当前）**：加顶部下拉设置（亮度 20–100、到达震动/提示音开关，自动保存）。
+> 当前设备 `app_version=1.4.0`、`boot_id=16000846468503903158`（用户确认时
+> `12104239937020663336`；astyle 仅重排两行续行后重建复刷）；用户亲手确认全部
+> 正常。见 [`settings.md`](settings.md) 与文末 v1.4.0 节。
 
 ## 构建与安装
 
@@ -245,3 +250,50 @@ controller、字体与 `a8_rle` 构建适配一起刷入同一台 ESP-Mosaico �
   IMU 36 checks；`gspc diagnose` 0 条；`idf.py build` 成功。
 - 已知：这是显示休眠（纯黑 sleep 层，隐藏交互层），不是 MCU 深睡/面板 Display Off；
   无亮度、自动息屏超时、触摸唤醒、长按/双击；屏幕黑像素不发光但 GSP/BLE/IMU 仍运行。
+
+## v1.4.0：顶部下拉设置（亮度 / 到达震动 / 提示音，最终）
+
+- 需求：新增设置界面调整屏幕亮度、震动开关、提示音开关；设置页从原有三页**从上往下
+  滑出**、**从下往上滑退出**。
+- UI：`settings_drawer`（GSP 原生 top-edge Drawer，全屏 480）含显示亮度 Slider
+  （20–100，默认 80%）、到达震动 Toggle、提示音 Toggle、数值/范围/自动保存提示；
+  主界面顶部加暗的 `settings_pull_handle`（x=216,y=8）。对象 118 → **140**；
+  连接页 `Buddy 1.4.0`；`project`/`CONFIG_APP_PROJECT_VER` 均 1.4.0。
+- 交互：三页任意位置顶边下拉打开；上滑关闭回原页；打开时底层 PageFlow 被禁用
+  （横向滑动/点页脚无动作）；新审批到达自动关闭 Drawer 并显示审批页；AI 键息屏层
+  盖住设置且 Drawer 被禁用（息屏顶部下拉无效）；唤醒回到设置页。
+- 亮度：GSP Pause → `bsp_display_brightness_set()`（CO5300 0x51）→ resume → flush，
+  在 main 显示生命周期任务串行执行；slider `value` 预览合并、`release` 提交并保存；
+  启动按 NVS 值经同一路径应用。默认 80%（此前固定 60%，故更亮；可调低）。
+- 开关：`app_feedback` 播放到达 cue 前读 `app_settings`；震动/提示音分别独立关闭，
+  都关则跳过；翻页不震、允许/拒绝不响、低电不响的规则未变。三项存自有 NVS
+  namespace `buddy_settings`，不改 `vibe_prefs`/`sysmeta`。
+- 构建/安装（最终 astyle 后）：`buddy.bin` 2,264,480 B SHA
+  `0620f14b…89ec8a10`；`ui_apps.bin` 884,112 B SHA `b8b7ccdc…1612b768`；
+  `buddy-system-update.irisfw` 2,013,300 B SHA `a6a43053…f7870b28`；GSPB 884,048 B
+  （1 MiB 余 164,464 B / 15.7%）；`idf.py` → `BUDDY_BUILD_EXIT=0`；
+  `gspc diagnose` 0 条；`iris system-update --skip-build` → `succeeded 100.0%` /
+  `healthy`；最终 `boot_id=16000846468503903158`、`app_version=1.4.0`、
+  `firmware_mode=normal`、`reset_reason=3`。
+- 用户亲手确认全部正常（确认时构建 `boot_id=12104239937020663336`）：
+  ① 状态/用量/连接任一页顶边下滑拉出设置，上滑收回并回原页；
+  ② 拖动亮度条时数值与屏幕亮度实时变化，调到非 80 后重启保留；
+  ③ 关“到达震动”后新审批只响不震；关“提示音”后只震不响；两者都关则都不；重启保留；
+  ④ 设置打开时新审批到达，设置自动收起并显示审批页。
+- 实机日志：
+  ```
+  I (75386) esp_gsp: drawer gesture begin: ... open=0 ... delta=(0,19)
+  I (75636) esp_gsp: drawer gesture release: ... commit=1
+  I (76336) esp_gsp: drawer gesture begin: ... open=1 ... delta=(-3,-23)
+  I (76546) esp_gsp: drawer gesture release: ... commit=1
+  I (4386) S31-Mosaico-LCD: CO5300 brightness set to 80%
+  I (4436) gsp_board: display brightness set to 80%
+  ```
+  最终 astyle 重建复刷后的启动日志出现 `gsp_board: display brightness set to 53%`，
+  证明用户测试时保存的非 80% 亮度经 NVS 跨刷机保留。`app_settings` 的启动详情日志
+  在本轮先前的日志缓冲中未保留，但亮度 53% 与用户对两个开关重启保留的确认互相印证。
+- 自动化：Host **16/16**（新增 `settings`、`settings_prompt`；`asleep` 增加息屏顶边
+  下拉无效断言）；IMU 纯逻辑 36 checks；`pre_commit` 全部通过（astyle/ruff 只重排
+  app_buddy.c 两行续行与生成器一处长行；格式化后重新构建并复刷）。
+- 已知限制：无自动息屏超时/自动亮度/触摸唤醒/MCU 深睡；设置只有三项；无音量/震动
+  强度；亮度预览经 GSP pause/resume，拖动时可能有轻微全屏重绘；松手值必应用。

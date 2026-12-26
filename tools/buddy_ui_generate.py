@@ -405,6 +405,8 @@ def build() -> dict:
         align="right",
         hidden=True,
     )
+    # Subtle pull affordance: drag down from the top edge to open Settings.
+    add_box("settings_pull_handle", 216, 8, 48, 4, "#34445E", parent="main_layer", radius=2)
 
     add(
         "page_flow",
@@ -419,6 +421,7 @@ def build() -> dict:
         axis="horizontal",
         cyclic=False,
         bar_height=0,
+        enabled=True,
         pages=[PAGE_STATUS, PAGE_USAGE, PAGE_CONNECTION],
     )
     for index, page in enumerate((PAGE_STATUS, PAGE_USAGE, PAGE_CONNECTION)):
@@ -766,7 +769,7 @@ def build() -> dict:
     add_label(PAGE_CONNECTION, "transport_label", 24, 262, 200, 24, "传输", 16, MUTED, font=CJK)
     add_label(PAGE_CONNECTION, "transport_value", 24, 286, 210, 34, "BLE NUS · v2", 22, TEXT, font=LATIN_BOLD)
     add_label(PAGE_CONNECTION, "firmware_label", 252, 262, 204, 24, "固件", 16, MUTED, font=CJK)
-    add_label(PAGE_CONNECTION, "firmware_value", 252, 286, 204, 34, "Buddy 1.3.0", 22, TEXT, font=LATIN_BOLD)
+    add_label(PAGE_CONNECTION, "firmware_value", 252, 286, 204, 34, "Buddy 1.4.0", 22, TEXT, font=LATIN_BOLD)
 
     # ---- fixed footer
     add_box("footer", 0, 402, 480, 78, "#00000000", parent="main_layer")
@@ -859,6 +862,178 @@ def build() -> dict:
         font_charset="‹›",
     )
     add_chevron_box("footer", "page_next_off", 412, 8, "›", hidden=True)
+
+    # --------------------------------------------------------------- settings
+    # Top-edge Drawer: drag down from the main pages to open, drag up to close.
+    # Children coordinates are relative to the drawer (full-screen sheet).
+    add(
+        "drawer",
+        -1,
+        name="settings_drawer",
+        x=0,
+        y=0,
+        w=480,
+        h=480,
+        edge="top",
+        open=False,
+        bg_color=SCREEN,
+        enabled=True,
+    )
+    add_box("settings_handle", 208, 14, 64, 5, "#3D4E68", parent="settings_drawer", radius=3)
+    add_label("settings_drawer", "settings_title", 24, 28, 120, 48, "设置", 31, TEXT, font=CJK_BOLD)
+    add_label("settings_drawer", "settings_caption", 96, 44, 120, 20, "SETTINGS", 13, DIM, font=LATIN_BOLD)
+    add_label(
+        "settings_drawer",
+        "settings_close_hint",
+        316,
+        42,
+        140,
+        26,
+        "上滑收起",
+        16,
+        MUTED,
+        font=CJK,
+        align="right",
+    )
+    add_box("settings_divider", 24, 92, 432, 1, LINE, parent="settings_drawer")
+    add_label("settings_drawer", "brightness_label", 24, 108, 200, 32, "显示亮度", 22, TEXT, font=CJK)
+    add_label(
+        "settings_drawer",
+        "brightness_value",
+        336,
+        104,
+        120,
+        36,
+        "80%",
+        24,
+        TEXT,
+        font=LATIN_BOLD,
+        dynamic=("text",),
+        font_charset=DIGITS + "% ",
+        align="right",
+    )
+    add(
+        "slider",
+        "settings_drawer",
+        name="brightness_slider",
+        x=24,
+        y=148,
+        w=432,
+        h=44,
+        min=20,
+        max=100,
+        value=80,
+        track_size=12,
+        radius=21,
+        bg_color=TRACK,
+        fg_color=BLUE,
+        knob_color=TEXT,
+        events=[
+            {"event": "value", "action": "call", "callback": "brightness_preview"},
+            {"event": "release", "action": "call", "callback": "brightness_commit"},
+        ],
+    )
+    add_label(
+        "settings_drawer",
+        "brightness_min",
+        24,
+        194,
+        60,
+        20,
+        "20%",
+        13,
+        DIM,
+        font=LATIN_BOLD,
+        font_charset=DIGITS + "% ",
+    )
+    add_label(
+        "settings_drawer",
+        "brightness_max",
+        396,
+        194,
+        60,
+        20,
+        "100%",
+        13,
+        DIM,
+        font=LATIN_BOLD,
+        font_charset=DIGITS + "% ",
+        align="right",
+    )
+    add_box("settings_divider2", 24, 224, 432, 1, LINE, parent="settings_drawer")
+
+    add_box(
+        "haptic_card",
+        24,
+        236,
+        432,
+        84,
+        PANEL,
+        parent="settings_drawer",
+        radius=18,
+        border=PANEL_BORDER,
+        border_width=1,
+    )
+    add_label("haptic_card", "haptic_label", 22, 12, 260, 30, "到达震动", 22, TEXT, font=CJK)
+    add_label("haptic_card", "haptic_desc", 22, 46, 300, 24, "审批到达时两下短震", 16, MUTED, font=CJK)
+    add(
+        "toggle",
+        "haptic_card",
+        name="haptic_switch",
+        x=336,
+        y=22,
+        w=76,
+        h=40,
+        checked=True,
+        track_size=36,
+        bg_color="#2A3850",
+        fg_color=GREEN,
+        knob_color=TEXT,
+        events=[{"event": "click", "action": "call", "callback": "haptic_switch_changed"}],
+    )
+
+    add_box(
+        "sound_card",
+        24,
+        330,
+        432,
+        84,
+        PANEL,
+        parent="settings_drawer",
+        radius=18,
+        border=PANEL_BORDER,
+        border_width=1,
+    )
+    add_label("sound_card", "sound_label", 22, 12, 260, 30, "提示音", 22, TEXT, font=CJK)
+    add_label("sound_card", "sound_desc", 22, 46, 300, 24, "审批到达时三连提示音", 16, MUTED, font=CJK)
+    add(
+        "toggle",
+        "sound_card",
+        name="sound_switch",
+        x=336,
+        y=22,
+        w=76,
+        h=40,
+        checked=True,
+        track_size=36,
+        bg_color="#2A3850",
+        fg_color=GREEN,
+        knob_color=TEXT,
+        events=[{"event": "click", "action": "call", "callback": "sound_switch_changed"}],
+    )
+    add_label(
+        "settings_drawer",
+        "settings_footer",
+        24,
+        436,
+        432,
+        24,
+        "设置自动保存 · 上滑收起",
+        16,
+        DIM,
+        font=CJK,
+        align="center",
+    )
 
     # ------------------------------------------------------------- waiting
     add_box("waiting_layer", 0, 0, 480, 480, "#00000000", hidden=False, dynamic_visible=True)

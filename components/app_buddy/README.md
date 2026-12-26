@@ -147,8 +147,8 @@ lives in the build directory.
 - The firmware bundle is compiled with **`FONT_CODEC a8_rle`** through the
   project-local [`cmake/buddy_ui_bundle.cmake`](../../cmake/buddy_ui_bundle.cmake)
   adapter (Mosaico's wrapper does not forward `FONT_CODEC`). With RLE the new
-  `bundle.gspb` is **868,944 bytes**, `ui_apps.bin` 869,008 bytes, leaving
-  **179,568 bytes (17.1%)** of the 1 MiB `ui_apps` partition. With plain A8
+  `bundle.gspb` is **884,048 bytes**, `ui_apps.bin` 884,112 bytes, leaving
+  **164,464 bytes (15.7%)** of the 1 MiB `ui_apps` partition. With plain A8
   the same scene is ~1.5 MiB and would not fit. The layout still fits with
   default `a8` only if the 24px CJK charset is drastically reduced.
 - Characters outside the 24px charset will not render from dynamic state.
@@ -164,7 +164,20 @@ lives in the build directory.
   and sets `main_visible`/`prompt_interactive=false`; `app_buddy_screen_asleep()`
   reads the state. Logical layer wants are cached so wake restores the latest
   main/prompt/waiting/pairing/result layer; `apply()` keeps updating state while
-  asleep. Total objects 118. No touch-wake, auto-timeout or MCU deep sleep.
+  asleep. It was 118 objects before the settings drawer. No touch-wake,
+  auto-timeout or MCU deep sleep.
+- **Settings drawer (v1.4.0)**: GSP native top-edge `settings_drawer` (full-screen)
+  with `brightness_slider` (20..100, SCREEN `brightness_value`), `haptic_switch`
+  (arrival vibration), `sound_switch` (arrival chime), labels/cards and an
+  `上滑收起` hint. Pull down from the top edge of the three pages to open; drag
+  up to close. `app_buddy_set_settings()` initializes the controls;
+  `app_buddy_set_settings_listener()` receives `brightness_preview/commit`,
+  `haptics_changed`, `sound_changed` on the render task. `on_component_event()`
+  tracks Drawer motion: PageFlow is disabled while the sheet moves/is open and
+  Drawer edge pull is enabled only when the main pages are awake & active.
+  Leaving the main page (prompt/waiting/pairing/result) closes the drawer.
+  Total objects 140. Brightness slider events carry the authored 20..100 arg;
+  toggle callbacks read the updated GSP getter.
 - `ui/images/plugin-icon.svg` is the ESP Buddy plugin artwork (MIT); it is
   rasterized by GSPC at four displayed sizes. `ui/images/LICENSE.dsh-esp-buddy.txt`
   and the font licenses are kept beside the assets.

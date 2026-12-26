@@ -116,9 +116,41 @@ struct demo_state {
     uint8_t battery_percent;
     bool battery_charging;
     bool start_asleep;
+    bool suppress_prompts;
 };
 
 static struct demo_state s_demo;
+
+static void host_brightness_preview(void *ctx, uint8_t percent)
+{
+    (void)ctx;
+    fprintf(stderr, "buddy_host: brightness preview=%u\n", (unsigned)percent);
+}
+
+static void host_brightness_commit(void *ctx, uint8_t percent)
+{
+    (void)ctx;
+    fprintf(stderr, "buddy_host: brightness commit=%u\n", (unsigned)percent);
+}
+
+static void host_haptics_changed(void *ctx, bool enabled)
+{
+    (void)ctx;
+    fprintf(stderr, "buddy_host: haptics=%s\n", enabled ? "on" : "off");
+}
+
+static void host_sound_changed(void *ctx, bool enabled)
+{
+    (void)ctx;
+    fprintf(stderr, "buddy_host: sound=%s\n", enabled ? "on" : "off");
+}
+
+static const app_buddy_settings_listener_t s_host_settings_listener = {
+    .brightness_preview = host_brightness_preview,
+    .brightness_commit = host_brightness_commit,
+    .haptics_changed = host_haptics_changed,
+    .sound_changed = host_sound_changed,
+};
 
 static uint32_t next_passkey(uint32_t round)
 {
@@ -140,7 +172,7 @@ static void enter_connected(struct demo_state *demo, bool settled)
 
 static void maybe_activate_prompt(struct demo_state *demo)
 {
-    if (demo->prompt_phase != DEMO_PROMPT_NONE ||
+    if (demo->suppress_prompts || demo->prompt_phase != DEMO_PROMPT_NONE ||
             demo->connected_ticks < demo->next_prompt_tick ||
             demo->connected_ticks + DEMO_PROMPT_TAIL_RESERVE >= DEMO_CONNECTED_TICKS) {
         return;
@@ -411,6 +443,11 @@ static void apply_demo_stage(struct demo_state *demo)
         demo->start_asleep = true;
         return;
     }
+    if (strcmp(stage, "settings") == 0) {
+        enter_connected(demo, true);
+        demo->suppress_prompts = true;
+        return;
+    }
     if (strcmp(stage, "waiting") == 0) {
         demo->link = DEMO_LINK_ADVERTISING;
         demo->link_ticks = 0;
@@ -440,6 +477,7 @@ esp_gsp_err_t gsp_bridge_app_init(esp_gsp_handle_t ui)
     if (err != ESP_GSP_OK) {
         return err;
     }
+    app_buddy_set_settings_listener(s_demo.controller, &s_host_settings_listener);
     apply_demo_stage(&s_demo);
     if (s_demo.start_asleep) {
         app_buddy_set_screen_asleep(s_demo.controller, true);
