@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "app_feedback.h"
 #include "esp_desktop_buddy/core.h"
 #include "esp_desktop_buddy/snapshot.h"
 #include "esp_desktop_buddy/transport_ble.h"
@@ -37,6 +38,8 @@ struct app_buddy_ble {
     char prompt_id[CONFIG_ESP_DESKTOP_BUDDY_PROMPT_ID_MAX + 1U];
     char prompt_tool[CONFIG_ESP_DESKTOP_BUDDY_PROMPT_TOOL_MAX + 1U];
     char prompt_hint[CONFIG_ESP_DESKTOP_BUDDY_PROMPT_HINT_MAX + 1U];
+    char feedback_prompt_id[APP_BUDDY_PROMPT_ID_MAX];
+    bool feedback_prompt_known;
     uint32_t applied;
     uint32_t actions;
 };
@@ -148,6 +151,12 @@ static void fill_state(struct app_buddy_ble *link, app_buddy_state_t *state)
     state->passkey = transport_state.passkey;
     fill_time(link, state);
 
+    app_feedback_power_t power;
+    app_feedback_power_get(&power);
+    state->battery_valid = power.valid;
+    state->battery_percent = power.percent;
+    state->battery_charging = power.charging;
+
     esp_desktop_buddy_snapshot_info_t info;
     if (esp_desktop_buddy_get_snapshot_info(link->buddy, &info) != ESP_OK) {
         return;
@@ -216,6 +225,35 @@ static void fill_state(struct app_buddy_ble *link, app_buddy_state_t *state)
     }
 }
 
+/* Ring/vibrate once when a new live permission prompt becomes visible. A
+ * prompt whose state is merely stale is remembered but does not fire until it
+ * becomes live; reopening the same prompt id after a reply failure does not
+ * repeat the cue. */
+static void track_prompt_feedback(struct app_buddy_ble *link,
+                                  const app_buddy_state_t *state)
+{
+    const char *prompt_id = state->prompt_id;
+    const bool has_prompt = state->link == APP_BUDDY_LINK_CONNECTED &&
+                            state->has_state && state->prompt_active && prompt_id &&
+                            prompt_id[0];
+    if (!has_prompt) {
+        link->feedback_prompt_known = false;
+        link->feedback_prompt_id[0] = '\0';
+        return;
+    }
+    if (!state->live) {
+        return;
+    }
+    if (link->feedback_prompt_known &&
+            strcmp(link->feedback_prompt_id, prompt_id) == 0) {
+        return;
+    }
+    (void)snprintf(link->feedback_prompt_id, sizeof(link->feedback_prompt_id), "%s", prompt_id);
+    link->feedback_prompt_known = true;
+    app_feedback_approval_arrived();
+    ESP_LOGI(TAG, "approval arrived; queued haptic+sound cue for prompt %s", prompt_id);
+}
+
 static void link_tick(esp_gsp_handle_t ui, void *ctx)
 {
     (void)ui;
@@ -233,6 +271,7 @@ static void link_tick(esp_gsp_handle_t ui, void *ctx)
 
     app_buddy_state_t state;
     fill_state(link, &state);
+    track_prompt_feedback(link, &state);
     app_buddy_apply(link->controller, &state);
     link->applied++;
 

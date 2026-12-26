@@ -12,15 +12,17 @@ Startup:
    CO5300 panel/touch policy with `app_display_init()`, start GSP, attach Iris
    screen mirroring.
 3. `app_buddy_create()` registers the shared UI controller and button callbacks.
-4. `app_buddy_ble_create()` starts the Buddy core + NimBLE NUS transport and a
+4. `app_feedback_start()` starts the optional battery task and the motor/ES8311
+   approval-cue task (v1.2.0). Failure only logs; BLE/UI continue.
+5. `app_buddy_ble_create()` starts the Buddy core + NimBLE NUS transport and a
    100 ms GSP polling timer.
-5. `app_orientation_start()` probes/starts the BMI270 and a 50 Hz task. After
+6. `app_orientation_start()` probes/starts the BMI270 and a 50 Hz task. After
    BLE setup, `app_main` stays alive as the display lifecycle task: it takes
    the orientation target from `app_orientation_take_rotation()` and calls
    `app_display_rotate()` (GSP pause → presenter quiesce/set_rotation →
    resume/flush; no BSP MADCTL rotation).
    This is the only task allowed to serialize display lifecycle changes.
-6. If NVS or BLE startup fails, main logs the ESP-IDF error and applies an
+7. If NVS or BLE startup fails, main logs the ESP-IDF error and applies an
    `APP_BUDDY_LINK_UNAVAILABLE` snapshot so the panel explains the fault; GSP
    and Recovery keep running. Other startup failures keep the template policy:
    Recovery remains available when the UI bundle or display cannot start.
@@ -31,7 +33,7 @@ bonding keys) is never erased or rewritten here. A successful BLE link stays
 alive until reboot; main owns the opaque UI/controller/link handles and never
 reaches into their internals.
 
-Private dependencies: `app_buddy`, `app_buddy_ble`, `app_display`, Iris,
+Private dependencies: `app_buddy`, `app_buddy_ble`, `app_display`, `app_feedback`, Iris,
 `esp_mosaico_app_recovery`, GSP bundle/mirror components, NVS and logging.
 `app_buddy_ble` depends on the vendored Buddy components under `third_party/`.
 
@@ -50,5 +52,9 @@ Verification by scope:
 - v1.1.1 adds BMI270 auto-rotate using the official Vibe Mode presenter path
   and raw-axis mapping; the panel and touch were confirmed upright by the user
   in the official upright pose. See [`../docs/imu-auto-rotate.md`](../docs/imu-auto-rotate.md).
+- v1.2.0 adds the BQ27220 top-bar battery gauge and approval-arrival haptic +
+  chime. On device the gauge read 100 %, motor/ES8311 initialized, and the user
+  confirmed the cue while page turns and allow/deny stayed silent.
+  See [`../docs/feedback-and-battery.md`](../docs/feedback-and-battery.md).
 - Do not install to a board again, or change the DSH profile, without the user's
   explicit approval.

@@ -1,3 +1,3 @@
 idf_component_register(SRCS "main.c"
-    PRIV_REQUIRES app_buddy app_buddy_ble app_display app_orientation esp_iris esp_mosaico_app_recovery
+    PRIV_REQUIRES app_buddy app_buddy_ble app_display app_feedback app_orientation esp_iris esp_mosaico_app_recovery
         esp_mosaico_gsp_bundle esp_mosaico_gsp_iris nvs_flash log)

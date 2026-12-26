@@ -51,7 +51,7 @@ state stays in implementation files. No application component includes `main`.
   generated setters are the controller contract.
 - The Mosaico `ui_apps` partition is exactly 1 MiB (`0x100000`). The current
   large-type three-page UI (solid `#0B0F17` background, no orbs) produces an
-  863,376-byte GSPB and an 863,440-byte `ui_apps.bin` (185,136 bytes / 17.7%
+  867,408-byte GSPB and an 867,472-byte `ui_apps.bin` (181,104 bytes / 17.3%
   headroom), using `FONT_CODEC a8_rle`
   through the project-local `cmake/buddy_ui_bundle.cmake` adapter. The Mosaico
   wrapper does not forward `FONT_CODEC`; if you replace that adapter, keep RLE
@@ -73,9 +73,9 @@ state stays in implementation files. No application component includes `main`.
 
 ## Verification
 
-- Host: `python tests/run_sim_scenarios.py` (all ten scenarios must pass) and
+- Host: `python tests/run_sim_scenarios.py` (all thirteen scenarios must pass) and
   `python mosaico.py project sim --project projects/buddy --headless --duration 1`.
-  Use `BUDDY_DEMO_STAGE=dashboard|prompt|prompt_long|stale_prompt|context_over|pairing|waiting` for state
+  Use `BUDDY_DEMO_STAGE=dashboard|prompt|prompt_long|stale_prompt|context_over|battery_low|battery_charging|battery_invalid|pairing|waiting` for state
   screenshots. Inspect PNGs for clipping/overlap; scenario assertions do not
   judge visual quality or glyph coverage.
 - Host sources should compile cleanly under `-Wall -Wextra -Werror` (see the
@@ -102,3 +102,10 @@ state stays in implementation files. No application component includes `main`.
   (`CONFIG_APP_PROJECT_VER`); update both and the connection-page label.
 - Update tests/README and docs when behavior, demo stages, bundle numbers or
   hardware prerequisites change. Do not claim physical validation without it.
+- Battery/approval feedback (v1.2.0+): `components/app_feedback` owns BQ27220
+  polling, the motor/ES8311 cue task, and `app_feedback_*` APIs. Only a new
+  live prompt id may trigger a cue (two 90 ms pulses + 440 ms chime); do not
+  add page-turn haptics or allow/deny sounds (user explicitly declined them).
+  Battery shows normal percent, green `充电 NN%` (`current_ma > 0`), red
+  `低电 NN%` at ≤20 % on battery, `--` invalid. UI label threshold is in
+  `app_buddy.c`; tasks are optional and failures must never block BLE/UI.

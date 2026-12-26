@@ -52,6 +52,9 @@ typedef struct {
     uint64_t context_window;            /**< Context window limit in tokens. */
     bool has_time;                      /**< Time has been synchronized from the Host. */
     int64_t local_epoch;                /**< Local wall-clock Unix seconds for the clock. */
+    bool battery_valid;                 /**< Device fuel-gauge reading is available. */
+    uint8_t battery_percent;            /**< Battery state-of-charge, 0..100. */
+    bool battery_charging;              /**< Fuel gauge reports positive charge current. */
     const char *message;                /**< Optional activity message (UTF-8), may be NULL; up to 256 bytes. */
     size_t entry_count;                 /**< Number of valid entries[], clamped to APP_BUDDY_ENTRY_ROWS. */
     const char *entries[APP_BUDDY_ENTRY_ROWS]; /**< Recent session summaries (UTF-8), may be NULL; up to 256 bytes each. */

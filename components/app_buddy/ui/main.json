@@ -63,9 +63,9 @@
       "type": "label",
       "parent_name": "main_layer",
       "name": "sim_badge",
-      "x": 288,
-      "y": 30,
-      "w": 38,
+      "x": 208,
+      "y": 32,
+      "w": 36,
       "h": 18,
       "text": "SIM",
       "font_size": 10,
@@ -99,6 +99,68 @@
       "bind": "main_clock_bind",
       "font_charset": "0123456789:- ",
       "text_align": "right"
+    },
+    {
+      "type": "label",
+      "parent_name": "main_layer",
+      "name": "battery_value",
+      "x": 252,
+      "y": 27,
+      "w": 96,
+      "h": 30,
+      "text": "82%",
+      "font_size": 18,
+      "fg_color": "#A7B3C8",
+      "font": "fonts/DejaVuSans-Bold.ttf",
+      "dynamic": [
+        "text",
+        "visible"
+      ],
+      "bind": "battery_value_bind",
+      "font_charset": "0123456789%— ",
+      "text_align": "right"
+    },
+    {
+      "type": "label",
+      "parent_name": "main_layer",
+      "name": "battery_charging",
+      "x": 242,
+      "y": 29,
+      "w": 106,
+      "h": 26,
+      "text": "充电 82%",
+      "font_size": 16,
+      "fg_color": "#64E4AC",
+      "font": "fonts/SourceHanSansSC-Buddy.otf",
+      "dynamic": [
+        "text",
+        "visible"
+      ],
+      "bind": "battery_charging_bind",
+      "font_charset": "充电%0123456789 ",
+      "text_align": "right",
+      "hidden": true
+    },
+    {
+      "type": "label",
+      "parent_name": "main_layer",
+      "name": "battery_low",
+      "x": 242,
+      "y": 29,
+      "w": 106,
+      "h": 26,
+      "text": "低电 12%",
+      "font_size": 16,
+      "fg_color": "#FF9B93",
+      "font": "fonts/SourceHanSansSC-Buddy.otf",
+      "dynamic": [
+        "text",
+        "visible"
+      ],
+      "bind": "battery_low_bind",
+      "font_charset": "低电%0123456789 ",
+      "text_align": "right",
+      "hidden": true
     },
     {
       "type": "page_flow",
@@ -822,7 +884,7 @@
       "y": 286,
       "w": 204,
       "h": 34,
-      "text": "Buddy 1.1.1",
+      "text": "Buddy 1.2.0",
       "font_size": 22,
       "fg_color": "#F3F6FD",
       "font": "fonts/DejaVuSans-Bold.ttf"

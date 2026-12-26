@@ -147,13 +147,18 @@ lives in the build directory.
 - The firmware bundle is compiled with **`FONT_CODEC a8_rle`** through the
   project-local [`cmake/buddy_ui_bundle.cmake`](../../cmake/buddy_ui_bundle.cmake)
   adapter (Mosaico's wrapper does not forward `FONT_CODEC`). With RLE the new
-  `bundle.gspb` is **863,376 bytes**, `ui_apps.bin` 863,440 bytes, leaving
-  **185,136 bytes (17.7%)** of the 1 MiB `ui_apps` partition. With plain A8
+  `bundle.gspb` is **867,408 bytes**, `ui_apps.bin` 867,472 bytes, leaving
+  **181,104 bytes (17.3%)** of the 1 MiB `ui_apps` partition. With plain A8
   the same scene is ~1.5 MiB and would not fit. The layout still fits with
   default `a8` only if the 24px CJK charset is drastically reduced.
 - Characters outside the 24px charset will not render from dynamic state.
   Current coverage is the same 1,938-character corpus as the first UI; the
   activity list was shortened to the latest entry, not the font coverage.
+- **Top-bar battery (v1.2.0)**: `battery_value` (normal `82%` / invalid `--`),
+  `battery_charging` (green `充电 76%`) and `battery_low` (red `低电 12%`) are
+  mutually exclusive labels between the brand and clock. `app_buddy.c` owns
+  the ≤20 % low threshold; values come from `app_buddy_state_t.battery_*`.
+  SIM preview moves its badge to x=208 to make room.
 - `ui/images/plugin-icon.svg` is the ESP Buddy plugin artwork (MIT); it is
   rasterized by GSPC at four displayed sizes. `ui/images/LICENSE.dsh-esp-buddy.txt`
   and the font licenses are kept beside the assets.
@@ -170,7 +175,9 @@ No BLE, DSH data, or device state is used. The dashboard shows `SIM`.
   0.8 s connecting → connected dashboard again.
 - `BUDDY_DEMO_STAGE` selects an initial state for screenshots or manual review:
   `dashboard` (default), `prompt`, `prompt_long`, `stale_prompt`, `context_over`,
-  `pairing`, `waiting`. `stale_prompt` sets `live=false` while a prompt exists
+  `battery_low`, `battery_charging`, `battery_invalid`, `pairing`, `waiting`.
+  The default battery is 82 % normal; the three battery stages use 12 %, 76 %
+  charging and invalid respectively. `stale_prompt` sets `live=false` while a prompt exists
   (to verify the UI hides it); `context_over` shows 250K used in a 200K window
   (to verify raw used text and the clamped bar). Use the footer arrows (or a
   horizontal drag) to reach usage/connection; `SIM` stays visible in the Host

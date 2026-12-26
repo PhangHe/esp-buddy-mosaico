@@ -2,6 +2,7 @@
 #include "app_buddy.h"
 #include "app_buddy_ble.h"
 #include "app_display.h"
+#include "app_feedback.h"
 #include "app_orientation.h"
 #include "esp_iris.h"
 #include "esp_log.h"
@@ -55,6 +56,14 @@ void app_main(void)
     ESP_ERROR_CHECK(esp_gsp_esp_lcd_start(&config, &display, &s_app.ui));
     ESP_ERROR_CHECK(iris_screen_mirror_attach(s_app.ui));
     ESP_ERROR_CHECK(app_buddy_create(s_app.ui, &s_app.controller));
+
+    /* Battery gauge, approval-arrival haptics and the prompt chime are
+     * device-local and optional: failure must not block BLE or the UI. */
+    const esp_err_t feedback_err = app_feedback_start();
+    if (feedback_err != ESP_OK) {
+        ESP_LOGW(TAG, "battery/feedback unavailable (%s); continuing without it",
+                 esp_err_to_name(feedback_err));
+    }
 
     if (nvs_err == ESP_OK) {
         const esp_err_t ble_err = app_buddy_ble_create(s_app.ui, s_app.controller, &s_app.link);

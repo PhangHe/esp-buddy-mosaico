@@ -63,7 +63,7 @@
   `tokens` 大数字、三项计数、`context_value / context_window` 百分比 + 进度条。
 - **连接页**：对应「连上了吗、配对/校时正常吗」。
   大号 `已连接` + 设备名；四格：配对（`bonded`）、校时（`has_time`）、传输
-  （`BLE NUS · Buddy v2`）、固件（当前 `Buddy 1.1.1`；概念稿最初按 1.0.0 绘制）。
+  （`BLE NUS · Buddy v2`）、固件（当前 `Buddy 1.2.0`；概念稿最初按 1.0.0 绘制）。
 - **固定页脚**：`用量 469M · 上下文 57%` + `‹ 1 / 3 ›`。三页共用，翻页不循环；
   对应参考项目的「固定页脚：token + 费用 + 页码 + 箭头」。
 - **全屏覆盖层**：审批、配对确认码、审批结果、等待连接出现时覆盖三页；
@@ -80,7 +80,7 @@
 | Token / 会话 / 上下文 | `tokens`、`total/running/waiting`、`context_value/window` |
 | 已连接、校时 | `link == CONNECTED`、`has_time` |
 | 已绑定、配对码 | transport 的 `bonded` / `has_passkey` + `passkey`（需把 `bonded` 加入状态快照，一行的改动） |
-| 固件 | 项目版本 `Buddy 1.1.1`（静态；概念稿最初为 1.0.0） |
+| 固件 | 项目版本 `Buddy 1.2.0`（静态；概念稿最初为 1.0.0） |
 | 审批 | 现有 `prompt_tool` / `prompt_hint`；真实测试提示文本用作样例 |
 | 示例数值 | 4 会话 / 1 运行中 / 0 待审批 / 469M tokens / 57% · 600K / 1.05M；与首轮实机同一量级 |
 
@@ -103,7 +103,7 @@
 
 ## 落地结果（与概念稿的差异）
 
-- **已落地**：`tools/buddy_ui_generate.py` 生成 113 个对象的三页场景；`app_buddy.c`
+- **已落地**：`tools/buddy_ui_generate.py` 生成 116 个对象的三页场景；`app_buddy.c`
   驱动 PageFlow（页脚箭头 + 左右滑动）、主层/全屏覆盖层、状态/用量/连接、审批、
   配对、结果与等待页；`app_buddy_ble` 把 transport 的 `bonded` 补进状态快照。
   上一轮复审的安全逻辑（tap-time prompt id、仅 live 可审批、失败重开、
@@ -115,26 +115,30 @@
 - **审批按钮**：设备版是纯中文文字大按钮（不再在按钮内画 ✓/✕ 图标）；结果页仍用
   绿色 ✓ 环 / 红色 ✕ 环。
 - **字体与预算**：通过项目内 `cmake/buddy_ui_bundle.cmake` 给 GSP 编译传
-  `FONT_CODEC a8_rle`（Mosaico 默认 wrapper 未透传）。v1.1.1 GSPB **863,376 B**，
-  `ui_apps.bin` **863,440 B**，距 1 MiB 上限余 **185,136 B（17.7%）**。其中 24px
+  `FONT_CODEC a8_rle`（Mosaico 默认 wrapper 未透传）。v1.2.0 GSPB **867,408 B**，
+  `ui_apps.bin` **867,472 B**，距 1 MiB 上限余 **181,104 B（17.3%）**。其中 24px
   常规字体 688,187 B、粗体标题合计 49,040 B、16px 小标签 12,401 B；其余为拉丁字体、
   图标与场景。完全不用 RLE 时字体 1,504,448 B（bundle 超过 1 MiB），因此 RLE 是
   该方案的构建前提。
 - **连接页**：`配对 已绑定/未绑定` 来自 transport 的 `bonded`；`校时` 来自 `has_time`；
-  `BLE NUS · v2` 与当前固件版本（v1.1.1 为 `Buddy 1.1.1`）为静态展示。没有 Host IP/费用字段，与原稿一致。
+  `BLE NUS · v2` 与当前固件版本（v1.2.0 为 `Buddy 1.2.0`）为静态展示；顶栏在品牌与
+  时钟之间新增电量三态（正常/充电/低电，见 `feedback-and-battery.md`）。没有 Host IP/费用字段，与原稿一致。
 - **实际截图**：`docs/screenshots/dashboard.png`、`usage.png`、`connection.png`、
   `approval.png`、`approval_long.png`、`allowed.png`、`denied.png`、`pairing.png`、
   `waiting.png`、`stale_prompt.png`、`context_over.png`；它们由当前 GSP 场景的
   Host 模拟器生成，与设备构建使用同一份 `main.json` / 字体（纯色版）。`device-redesign-*.png`
   是 17:53 刷入的**渐变版**实机截图；`device-solid-connection.png` / `device-solid-final.png`
-  是 18:22 起纯色版（v1.0.0）实机截图；`device-v111-status.png` 是 v1.1.1（官方
-  presenter 旋转 + 纯色）实机状态页；`device-v110-*` 是 v1.1.0 调试过程记录。
-  纯色版用量页的实拍仍待补。
-- **验证**：Host **10/10** 场景（含 `pages` 箭头/滑动与 `context_over` 翻页）、
+  是 18:22 起纯色版（v1.0.0）实机截图；`device-v120-status.png` /
+  `device-v120-usage.png` 是 v1.2.0（电量顶栏 + 审批到达反馈）实机截图；
+  `battery_low.png` / `battery_charging.png` / `battery_invalid.png` 是 Host 预览；
+  `device-v111-status.png` 是 v1.1.1 状态页；`device-v110-*` 是 v1.1.0 调试记录。
+- **验证**：Host **13/13** 场景（含 `pages` 箭头/滑动、`context_over` 翻页与三个电量态）、
   strict GCC、`gspc diagnose` 0 诊断、`pre_commit`、固件构建均通过；17:53 的渐变版与
   18:22 的纯色版 `iris system-update` 均已成功；v1.1.1 加 BMI270 自动旋转（官方
   Vibe Mode 的 presenter 旋转 + 原始轴映射），`boot_id=14928279159882716580`、
-  `app_version=1.1.1`，用户已确认官方正立下**画面和触摸都正常**。详见根 README、
+  `app_version=1.1.1`，用户已确认官方正立下**画面和触摸都正常**。v1.2.0 加顶栏电量与
+  审批到达短震+三连音，用户确认可用。详见根 README、
+  [`docs/feedback-and-battery.md`](../feedback-and-battery.md)、
   [`docs/imu-auto-rotate.md`](../imu-auto-rotate.md) 与第二轮实机文档。
 
 ## 文件

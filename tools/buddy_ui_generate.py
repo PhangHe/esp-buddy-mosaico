@@ -340,9 +340,9 @@ def build() -> dict:
     add_label(
         "main_layer",
         "sim_badge",
-        288,
-        30,
-        38,
+        208,
+        32,
+        36,
         18,
         "SIM",
         10,
@@ -356,6 +356,55 @@ def build() -> dict:
         radius=9,
     )
     add_clock("main_layer", "main_clock", TEXT)
+    # Device battery indicator in the top bar. Only one of the three labels is
+    # visible at a time: normal percent, charging percent, or low-battery warning.
+    add_label(
+        "main_layer",
+        "battery_value",
+        252,
+        27,
+        96,
+        30,
+        "82%",
+        18,
+        MUTED,
+        font=LATIN_BOLD,
+        dynamic=("text", "visible"),
+        font_charset=DIGITS + "%— ",
+        align="right",
+    )
+    add_label(
+        "main_layer",
+        "battery_charging",
+        242,
+        29,
+        106,
+        26,
+        "充电 82%",
+        16,
+        GREEN,
+        font=CJK,
+        dynamic=("text", "visible"),
+        font_charset="充电%0123456789 ",
+        align="right",
+        hidden=True,
+    )
+    add_label(
+        "main_layer",
+        "battery_low",
+        242,
+        29,
+        106,
+        26,
+        "低电 12%",
+        16,
+        "#FF9B93",
+        font=CJK,
+        dynamic=("text", "visible"),
+        font_charset="低电%0123456789 ",
+        align="right",
+        hidden=True,
+    )
 
     add(
         "page_flow",
@@ -717,7 +766,7 @@ def build() -> dict:
     add_label(PAGE_CONNECTION, "transport_label", 24, 262, 200, 24, "传输", 16, MUTED, font=CJK)
     add_label(PAGE_CONNECTION, "transport_value", 24, 286, 210, 34, "BLE NUS · v2", 22, TEXT, font=LATIN_BOLD)
     add_label(PAGE_CONNECTION, "firmware_label", 252, 262, 204, 24, "固件", 16, MUTED, font=CJK)
-    add_label(PAGE_CONNECTION, "firmware_value", 252, 286, 204, 34, "Buddy 1.1.1", 22, TEXT, font=LATIN_BOLD)
+    add_label(PAGE_CONNECTION, "firmware_value", 252, 286, 204, 34, "Buddy 1.2.0", 22, TEXT, font=LATIN_BOLD)
 
     # ---- fixed footer
     add_box("footer", 0, 402, 480, 78, "#00000000", parent="main_layer")

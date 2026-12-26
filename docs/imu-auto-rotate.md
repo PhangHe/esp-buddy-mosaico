@@ -84,7 +84,7 @@ Buddy v1.1.1 按此实现：
 - `python tests/run_orientation_logic.py`：**36 checks, 0 failures**，覆盖官方
   正立/四向映射、启动在 raw x<0 时自动到 270、300 ms 门限、平放保持、1.7× 主轴、
   |z| 门限、候选重置、抖动。
-- `python tests/run_sim_scenarios.py`：**10/10 PASS**；`gspc diagnose` 0 条诊断；
+- `python tests/run_sim_scenarios.py`：**13/13 PASS**（v1.2.0 时）；`gspc diagnose` 0 条诊断；
   `idf.py build` → `BUDDY_BUILD_EXIT=0`。
 - 实机（v1.1.1，`boot_id=17890924548277905316`，`app_version=1.1.1`；用户确认时
   `boot_id=14928279159882716580`，随后仅 astyle 格式化后重建刷入 178909…，

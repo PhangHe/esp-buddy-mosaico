@@ -37,6 +37,9 @@ DSH profile is touched.
 | `sim/prompt_long.json` | `prompt_long` | Long Chinese prompt wraps to five lines, ends in ellipsis and does not cover the approval buttons. |
 | `sim/stale_prompt.json` | `stale_prompt` | A prompt with `live=false` is hidden; the status page shows 已离线 (STANDBY) and is not tappable. |
 | `sim/context_over.json` | `context_over` | Tap to the usage page: used 250K in a 200K window keeps `125% · 250K / 200K`; only the bar is clamped. |
+| `sim/battery_low.json` | `battery_low` | Top bar shows `低电 12%`; normal percent and charging labels hidden. |
+| `sim/battery_charging.json` | `battery_charging` | Top bar shows `充电 76%`; normal percent and low labels hidden. |
+| `sim/battery_invalid.json` | `battery_invalid` | Gauge unavailable: `battery_value` shows `--`, charging/low hidden. |
 | `sim/pairing.json` | `pairing` | Pairing layer, large 428 913 passkey card and title; waiting/main hidden. |
 | `sim/waiting.json` | `waiting` | Waiting layer with 等待连接 title and 正在广播 pill; main hidden. |
 | `sim/auto_cycle.json` | *(default)* | Automatic 2.5 s first prompt, allow, 3 s later a second prompt, deny, then a third prompt (long Chinese). Exercises the default demo timeline end to end (~15 s). |
@@ -44,7 +47,8 @@ DSH profile is touched.
 The Host backend timeline is defined in
 `components/app_buddy/host/platform_pc.c`; stages are selected by the
 `BUDDY_DEMO_STAGE` environment variable. Other stages (`prompt`, `prompt_long`,
-`stale_prompt`, `context_over`, `pairing`, `waiting`) only change the initial
+`stale_prompt`, `context_over`, `battery_low`, `battery_charging`,
+`battery_invalid`, `pairing`, `waiting`) only change the initial
 state; after that the normal timeline continues (for example, a pairing stage
 advances to connecting and then to a simulated connected dashboard).
 `pages` and `context_over` start on the status page; the scenarios use
@@ -88,3 +92,12 @@ its executable to `build-sim/orientation_logic/`.
 
 The hardware side (BMI270 reads, GSP pause/rotate/resume) is verified on the
 device; see `docs/imu-auto-rotate.md` and `components/app_orientation/README.md`.
+
+## Battery / approval feedback (v1.2.0)
+
+The Host simulator sets `battery_valid/percent/charging` in
+`platform_pc.c`; `dashboard` defaults to 82 % normal, while the three battery
+stages above cover 12 % low, 76 % charging and invalid. The simulator cannot
+play audio or vibrate, so the approval cue is verified on the device (see
+`docs/feedback-and-battery.md`); its trigger only depends on a new live prompt
+id in `app_buddy_ble.c`. `tests/run_sim_scenarios.py` now runs 13 scenarios.

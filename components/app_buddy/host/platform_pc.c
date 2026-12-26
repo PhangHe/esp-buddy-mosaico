@@ -112,6 +112,9 @@ struct demo_state {
     uint32_t reconnects;
     bool force_stale;
     bool force_context_over;
+    bool battery_valid;
+    uint8_t battery_percent;
+    bool battery_charging;
 };
 
 static struct demo_state s_demo;
@@ -211,6 +214,9 @@ static void build_demo_state(const struct demo_state *demo, app_buddy_state_t *s
     state->simulated = true;
     state->has_time = true;
     state->local_epoch = (int64_t)time(NULL) + DEMO_TZ_OFFSET_SECONDS;
+    state->battery_valid = demo->battery_valid;
+    state->battery_percent = demo->battery_percent;
+    state->battery_charging = demo->battery_charging;
 
     switch (demo->link) {
     case DEMO_LINK_PAIRING:
@@ -382,6 +388,23 @@ static void apply_demo_stage(struct demo_state *demo)
         demo->force_context_over = true;
         return;
     }
+    if (strcmp(stage, "battery_low") == 0) {
+        enter_connected(demo, true);
+        demo->battery_percent = 12U;
+        demo->battery_charging = false;
+        return;
+    }
+    if (strcmp(stage, "battery_charging") == 0) {
+        enter_connected(demo, true);
+        demo->battery_percent = 76U;
+        demo->battery_charging = true;
+        return;
+    }
+    if (strcmp(stage, "battery_invalid") == 0) {
+        enter_connected(demo, true);
+        demo->battery_valid = false;
+        return;
+    }
     if (strcmp(stage, "waiting") == 0) {
         demo->link = DEMO_LINK_ADVERTISING;
         demo->link_ticks = 0;
@@ -404,6 +427,9 @@ esp_gsp_err_t gsp_bridge_app_init(esp_gsp_handle_t ui)
 {
     memset(&s_demo, 0, sizeof(s_demo));
     s_demo.ui = ui;
+    s_demo.battery_valid = true;
+    s_demo.battery_percent = 82U;
+    s_demo.battery_charging = false;
     esp_gsp_err_t err = app_buddy_create(ui, &s_demo.controller);
     if (err != ESP_GSP_OK) {
         return err;

@@ -18,6 +18,7 @@
 #define PAGE_INDICATOR_CACHE_BYTES 12U
 #define RESULT_TICKS 15U
 #define APP_BUDDY_PAGE_COUNT 3U
+#define BATTERY_LOW_PERCENT 20U
 
 typedef esp_err_t (*buddy_text_setter_t)(esp_gsp_handle_t, const char *);
 typedef esp_err_t (*buddy_visibility_setter_t)(esp_gsp_handle_t, bool);
@@ -53,6 +54,9 @@ struct app_buddy {
     bool shown_page_prev_off;
     bool shown_page_next_btn;
     bool shown_page_next_off;
+    bool shown_battery_value;
+    bool shown_battery_charging;
+    bool shown_battery_low;
 
     /* Approval state. Everything stays in this UI loop except the GSP
      * callbacks which call these helpers on the same render task. */
@@ -90,6 +94,9 @@ struct app_buddy {
     char wait_pill_text[WAIT_PILL_CACHE_BYTES];
     char result_title_text[RESULT_CACHE_BYTES];
     char page_indicator_text[PAGE_INDICATOR_CACHE_BYTES];
+    char battery_value_text[8];
+    char battery_charging_text[24];
+    char battery_low_text[24];
     int32_t context_bar_percent;
 };
 
@@ -477,6 +484,41 @@ void app_buddy_apply(app_buddy_handle_t handle, const app_buddy_state_t *state)
     char clock[8];
     format_clock(state->has_time, state->local_epoch, clock, sizeof(clock));
     apply_clocks(buddy, clock);
+
+    /* Battery is device-local hardware state, separate from the BLE snapshot.
+     * Topbar shows percent normally, "充电 NN%" while current is positive,
+     * and "低电 NN%" below 20% on battery power. No sound is attached to it. */
+    const unsigned battery_percent = state->battery_percent > 100U ?
+                                     100U : state->battery_percent;
+    const bool battery_charging = state->battery_valid && state->battery_charging;
+    const bool battery_low = state->battery_valid && !battery_charging &&
+                             battery_percent <= BATTERY_LOW_PERCENT;
+    char battery_value[8];
+    char battery_charging_text[24];
+    char battery_low_text[24];
+    if (state->battery_valid) {
+        (void)snprintf(battery_value, sizeof(battery_value), "%u%%", battery_percent);
+        (void)snprintf(battery_charging_text, sizeof(battery_charging_text), "充电 %u%%",
+                       battery_percent);
+        (void)snprintf(battery_low_text, sizeof(battery_low_text), "低电 %u%%",
+                       battery_percent);
+    } else {
+        (void)snprintf(battery_value, sizeof(battery_value), "--");
+        battery_charging_text[0] = '\0';
+        battery_low_text[0] = '\0';
+    }
+    apply_text(buddy, buddy->battery_value_text, sizeof(buddy->battery_value_text),
+               battery_value, gsp_buddy_battery_value_set_text);
+    apply_text(buddy, buddy->battery_charging_text, sizeof(buddy->battery_charging_text),
+               battery_charging_text, gsp_buddy_battery_charging_set_text);
+    apply_text(buddy, buddy->battery_low_text, sizeof(buddy->battery_low_text),
+               battery_low_text, gsp_buddy_battery_low_set_text);
+    apply_visibility(buddy, &buddy->shown_battery_value, !battery_charging && !battery_low,
+                     gsp_buddy_battery_value_set_visible);
+    apply_visibility(buddy, &buddy->shown_battery_charging, battery_charging,
+                     gsp_buddy_battery_charging_set_visible);
+    apply_visibility(buddy, &buddy->shown_battery_low, battery_low,
+                     gsp_buddy_battery_low_set_visible);
 
     const char *message = state->message;
     if (!has_state || !message || !message[0]) {

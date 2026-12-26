@@ -10,6 +10,9 @@
     {"action": "expect_visible", "name": "result_layer", "visible": false},
     {"action": "expect_visible", "name": "state_working", "visible": true},
     {"action": "expect_visible", "name": "sim_badge", "visible": true},
+    {"action": "expect_visible", "name": "battery_value", "visible": true},
+    {"action": "expect_visible", "name": "battery_charging", "visible": false},
+    {"action": "expect_visible", "name": "battery_low", "visible": false},
     {"action": "expect_visible", "name": "page_status", "visible": true},
     {"action": "expect_visible", "name": "entry_0", "visible": true},
     {"action": "screenshot", "file": "dashboard.png"}

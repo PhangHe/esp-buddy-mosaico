@@ -13,10 +13,15 @@ controller、字体与 `a8_rle` 构建适配一起刷入同一台 ESP-Mosaico �
 > 下文“17:53”章节的截图、渐变背景哈希与 BLE 首屏结果仍属于**第一版大字三页版**；
 > 纯色版是它的后续替换构建。
 
-> **v1.1.1（晚间最终）**：按官方 Vibe Mode 源码重做 BMI270 自动旋转（presenter
-> rotation，官方原始轴映射），用户实机确认**画面与触摸都正常**。当前设备
+> **v1.1.1（晚间）**：按官方 Vibe Mode 源码重做 BMI270 自动旋转（presenter
+> rotation，官方原始轴映射），用户实机确认**画面与触摸都正常**。当时
 > `app_version=1.1.1`、`boot_id=17890924548277905316`；
 > 细节、踩坑过程与官方来源见 [`imu-auto-rotate.md`](imu-auto-rotate.md)。
+>
+> **v1.2.0（最终）**：加 BQ27220 顶栏电量 + 审批到达短震/三连音。当前设备
+> `app_version=1.2.0`、`boot_id=8088398229474131273`（用户确认时
+> `4327544420366026791`；astyle 格式化后重建复刷），顶栏显示 `100%`；用户确认
+> 到达反馈正常，翻页/允许/拒绝无额外反馈。见 [`feedback-and-battery.md`](feedback-and-battery.md)。
 
 ## 构建与安装
 
@@ -173,3 +178,34 @@ controller、字体与 `a8_rle` 构建适配一起刷入同一台 ESP-Mosaico �
   Host 10/10、IMU 36 checks、`gspc diagnose` 0 条诊断。
 - 备注：期间多次 `system-update` 因 device data link 暂未就绪失败；`iris restart`
   （或重插/开机）恢复后可正常刷入。数据线转动拉扯也会导致同样的 USB 掉线。
+
+## v1.2.0：顶栏电量 + 审批到达短震/三连音
+
+- 新组件 `app_feedback`：BQ27220 每 10 s 读取（SOC + 电流符号，`current_ma > 0`
+  视为充电）；审批到达时候选新 prompt id 触发马达两次 90 ms 脉冲 + ES8311 三连音
+  （C6/E6/G6，440 ms，实时生成，无新增 UI 资源）。翻页不震、允许/拒绝不响。
+- 顶栏新增三态 `battery_value` / `battery_charging` / `battery_low`；低电阈值 20%
+  （未充电）；不可用显示 `--`；SIM 徽标移至 x=208。对象数 113 → 116。
+- 构建/安装：`buddy.bin` 2,256,896 B SHA `7cea33ba…8284c`；`ui_apps.bin` 867,472 B
+  SHA `85261d84…dbb37`；`buddy-system-update.irisfw` 1,999,345 B SHA
+  `9ce4f7ed…e97001`；GSPB 867,408 B；`project`/`CONFIG_APP_PROJECT_VER`/连接页标签
+  均为 1.2.0。`iris system-update` → `succeeded 100.0%` / healthy；`boot_id=8088398229474131273`。
+- 启动日志：
+  ```
+  app_feedback: haptic motor ready (GPIO8)
+  app_feedback: ES8311 speaker ready
+  app_feedback: BQ27220 fuel gauge ready (I2C 0x55)
+  app_feedback: battery: 100% 4195 mV +9 mA (charging)
+  app_feedback: battery: 100% 4185 mV +0 mA
+  ```
+  顶栏实机显示 `100%`（`screenshots/device-v120-status.png` /
+  `device-v120-usage.png`）。
+- 用户实测确认审批到达有短震 + 三连音；翻页、允许、拒绝没有额外反馈（“OK 这次可以了”）。
+  设备日志缓冲区在测试期间出现过缺口，未保留 `approval arrived`/`approval cue played`
+  行；以用户实机确认为准。
+- 自动化：Host **13/13**（新增 `battery_low`/`battery_charging`/`battery_invalid`）、
+  IMU 36 checks、`gspc diagnose` 0 条；实机低电/充电态仅由 Host 与日志验证，低电
+  UI 未在真机放电到 20% 以下。
+- 已知：BQ27220 的 BSP 临时 CEDV profile 按 80 mAh 标定，本机 65 mAh，SOC 是估算；
+  未加亮度/自动息屏/AI 键/麦克风/磁力计/NAND/Wi-Fi；完整未用硬件见
+  [`hardware-audit-v1.2.md`](hardware-audit-v1.2.md)。

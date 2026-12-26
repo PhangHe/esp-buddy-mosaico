@@ -22,6 +22,13 @@ creates real Bluetooth LE resources.
   converts it to a moving local clock. The Buddy snapshot does not carry time.
 - Captures core `ERROR_ACTION` events; if a queued reply is rejected, the
   matching prompt is reopened for retry through `app_buddy_reopen_prompt`.
+- Copies the device-local battery snapshot (`app_feedback_power_get`) into
+  `app_buddy_state_t` for the top-bar gauge; this is not part of the Buddy
+  protocol.
+- Tracks the visible prompt id and calls `app_feedback_approval_arrived()` once
+  for a new live prompt (two haptic pulses + chime). Reopening the same id or a
+  stale prompt does not repeat; clearing/disconnecting resets tracking. Page
+  turns and allow/deny never trigger feedback.
 
 Public API: [`include/app_buddy_ble.h`](include/app_buddy_ble.h). No UI code is
 duplicated here.
@@ -136,7 +143,7 @@ under the 29-byte legacy advertising limit if you change it. The host plugins
 discover the device by the NUS service UUID; the visible name is for the user.
 
 Dependencies: `app_buddy`, `esp_desktop_buddy`, `esp_desktop_buddy_transport_ble`,
-`esp_timer`; private: FreeRTOS, logging. Third-party component revisions and
+`esp_timer`; private: `app_feedback`, FreeRTOS, logging. Third-party component revisions and
 licenses are documented in [`third_party/README.md`](../../third_party/README.md).
 Only the two upstream Buddy components are reused; no BLE stack or protocol code
 is copied into this component.

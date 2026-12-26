@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "timeout_seconds": 30,
+  "steps": [
+    {"action": "wait", "frames": 20},
+    {"action": "expect_visible", "name": "main_layer", "visible": true},
+    {"action": "expect_visible", "name": "battery_low", "visible": true},
+    {"action": "expect_visible", "name": "battery_value", "visible": false},
+    {"action": "expect_visible", "name": "battery_charging", "visible": false},
+    {"action": "screenshot", "file": "battery_low.png"}
+  ]
+}
