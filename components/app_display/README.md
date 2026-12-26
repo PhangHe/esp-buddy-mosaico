@@ -40,3 +40,19 @@ Recovery running if UI startup cannot proceed.
 
 Private helpers remain static in the source file. If private headers become
 necessary, put them under `private/` and declare only `PRIV_INCLUDE_DIRS`.
+
+## Runtime rotation (v1.1.0)
+
+`app_display_rotate(&ui, degrees)` is the serialized runtime-rotation path for
+IMU auto-rotate. It pauses GSP with `esp_gsp_esp_lcd_pause()`, calls
+`bsp_display_set_rotation()` (CO5300 MADCTL plus the CST9220 touch transform),
+resumes with `esp_gsp_esp_lcd_resume_paused()` and waits for the forced full
+redraw with `esp_gsp_flush()`. Call it from the application/display lifecycle
+task only; `main` owns that loop and takes targets from `app_orientation`.
+`degrees` is 0/90/180/270. Freeing GSP handles is never done here.
+
+**Iris screenshots capture the GSP pixel buffer before panel transfer**, so
+they always show the logical upright image and cannot prove the physical
+MADCTL/touch rotation. Verify auto-rotate by looking at the panel (and tapping
+both arrows after rotation); use the `app_orientation` logs to see `theta` and
+the applied BSP angle.

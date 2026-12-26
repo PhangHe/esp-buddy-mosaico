@@ -14,7 +14,12 @@ Startup:
 3. `app_buddy_create()` registers the shared UI controller and button callbacks.
 4. `app_buddy_ble_create()` starts the Buddy core + NimBLE NUS transport and a
    100 ms GSP polling timer.
-5. If NVS or BLE startup fails, main logs the ESP-IDF error and applies an
+5. `app_orientation_start()` probes/starts the BMI270 and a 50 Hz task. After
+   BLE setup, `app_main` stays alive as the display lifecycle task: it takes
+   the orientation target from `app_orientation_take_rotation()` and calls
+   `app_display_rotate()` (GSP pause → BSP MADCTL + touch → resume → flush).
+   This is the only task allowed to serialize display lifecycle changes.
+6. If NVS or BLE startup fails, main logs the ESP-IDF error and applies an
    `APP_BUDDY_LINK_UNAVAILABLE` snapshot so the panel explains the fault; GSP
    and Recovery keep running. Other startup failures keep the template policy:
    Recovery remains available when the UI bundle or display cannot start.
@@ -41,5 +46,8 @@ Verification by scope:
   three-page UI): system-update succeeded, the new waiting screen rendered, BLE
   reconnected and the real DSH usage page appeared. See
   [`../docs/real-device-test-2026-12-26.md`](../docs/real-device-test-2026-12-26.md).
+- v1.1.0 adds BMI270 auto-rotate; the first direction test was reversed and the
+  mapping was flipped and re-flashed. Physical direction confirmation is pending;
+  see [`../docs/imu-auto-rotate.md`](../docs/imu-auto-rotate.md).
 - Do not install to a board again, or change the DSH profile, without the user's
   explicit approval.

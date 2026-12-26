@@ -85,5 +85,15 @@ state stays in implementation files. No application component includes `main`.
   `idf.py -D IDF_TARGET=esp32s31 build` in this directory, and report the real
   exit code and artifact/warning status. A build proves compilation only, not
   BLE pairing, touch input, panel alignment or actual DSH integration.
+- IMU auto-rotate (v1.1.0+): `components/app_orientation` owns the BMI270 task
+  and pure logic; `tests/run_orientation_logic.py` must pass. The main task is
+  the *only* display lifecycle task: it takes targets from
+  `app_orientation_take_rotation()` and calls `app_display_rotate()`, which
+  pauses GSP before changing BSP MADCTL/touch and resumes/flushes afterwards.
+  Do not call `bsp_display_set_rotation()` directly from the IMU task or a
+  GSP callback. Iris screenshots capture the pre-panel buffer and cannot prove
+  physical rotation direction; verify on the panel. Version lives in both
+  `CMakeLists.txt` (`project(... VERSION)`) and `sdkconfig.defaults`
+  (`CONFIG_APP_PROJECT_VER`); update both and the connection-page label.
 - Update tests/README and docs when behavior, demo stages, bundle numbers or
   hardware prerequisites change. Do not claim physical validation without it.

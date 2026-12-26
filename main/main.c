@@ -2,8 +2,11 @@
 #include "app_buddy.h"
 #include "app_buddy_ble.h"
 #include "app_display.h"
+#include "app_orientation.h"
 #include "esp_iris.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "iris_ota_support.h"
 #include "iris_screen_mirror.h"
 #include "nvs_flash.h"
@@ -57,9 +60,40 @@ void app_main(void)
         const esp_err_t ble_err = app_buddy_ble_create(s_app.ui, s_app.controller, &s_app.link);
         if (ble_err == ESP_OK) {
             ESP_LOGI(TAG, "ESP Buddy ready: open ESP Buddy in DeepSeek Harness to connect");
-            return;
+        } else {
+            ESP_LOGE(TAG, "BLE link unavailable (%s); showing offline state", esp_err_to_name(ble_err));
+            show_link_unavailable();
         }
-        ESP_LOGE(TAG, "BLE link unavailable (%s); showing offline state", esp_err_to_name(ble_err));
+    } else {
+        show_link_unavailable();
     }
-    show_link_unavailable();
+
+    /* Keep the main task as the display lifecycle owner: the orientation task
+     * only queues a target angle, while GSP pause/rotation/resume is serialized
+     * here. This is the only GSP lifecycle change after startup. */
+    const esp_err_t orientation_err = app_orientation_start();
+    if (orientation_err != ESP_OK) {
+        ESP_LOGW(TAG, "IMU auto-rotate unavailable (%s); continuing without it",
+                 esp_err_to_name(orientation_err));
+        return;
+    }
+    for (;;) {
+        uint16_t degrees = 0;
+        if (!app_orientation_take_rotation(&degrees, UINT32_MAX)) {
+            continue;
+        }
+        esp_err_t rotate_err = ESP_FAIL;
+        for (unsigned attempt = 0; attempt < 3 && rotate_err != ESP_OK; ++attempt) {
+            rotate_err = app_display_rotate(&s_app.ui, degrees);
+            if (rotate_err != ESP_OK) {
+                vTaskDelay(pdMS_TO_TICKS(50));
+            }
+        }
+        if (rotate_err == ESP_OK) {
+            ESP_LOGI(TAG, "screen rotated to %u deg", (unsigned)degrees);
+        } else {
+            ESP_LOGE(TAG, "screen rotation to %u deg failed: %s",
+                     (unsigned)degrees, esp_err_to_name(rotate_err));
+        }
+    }
 }

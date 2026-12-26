@@ -17,5 +17,5 @@ list(APPEND EXTRA_COMPONENT_DIRS
     "${CMAKE_CURRENT_LIST_DIR}/third_party/esp_desktop_buddy"
     "${CMAKE_CURRENT_LIST_DIR}/third_party/esp_desktop_buddy_transport_ble")
 include("${MOSAICO_UTILS_ROOT}/mosaico-tools/cmake/mosaico_idf_project.cmake")
-project(buddy VERSION 1.0.0)
+project(buddy VERSION 1.1.0)
 include("${MOSAICO_UTILS_ROOT}/mosaico-tools/cmake/system_update.cmake")

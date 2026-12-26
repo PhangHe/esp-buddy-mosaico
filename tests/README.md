@@ -75,3 +75,15 @@ the large-type three-page redesign and second flash in
 [`../docs/real-device-test-2026-12-26.md`](../docs/real-device-test-2026-12-26.md).
 Scenario asserts are visibility/callback based; label text, passkey range,
 reconnect-drop and stale-action-race paths are not all automated (see the review).
+
+## IMU orientation logic (v1.1.0)
+
+`python tests/run_orientation_logic.py` compiles
+`components/app_orientation/app_orientation_logic.c` with
+`tests/orientation_logic_test.c` using the host `gcc` and runs 34 checks:
+upright 0/90/180/270 transitions, flat gyro-tracked turns, partial turns that
+must hold, shake rejection, and near-boundary placement. It needs no
+ESP-IDF/BSP and writes its executable to `build-sim/orientation_logic/`.
+
+The hardware side (BMI270 reads, GSP pause/rotate/resume) is verified on the
+device; see `docs/imu-auto-rotate.md` and `components/app_orientation/README.md`.

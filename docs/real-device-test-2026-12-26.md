@@ -13,6 +13,11 @@ controller、字体与 `a8_rle` 构建适配一起刷入同一台 ESP-Mosaico �
 > 下文“17:53”章节的截图、渐变背景哈希与 BLE 首屏结果仍属于**第一版大字三页版**；
 > 纯色版是它的后续替换构建。
 
+> **v1.1.0（晚间）**：加入 BMI270 IMU 自动旋转；细节、方向校准与未复验项见
+> [`imu-auto-rotate.md`](imu-auto-rotate.md)。当前设备 `app_version=1.1.0`，
+> `boot_id=15031094739402044375`；纯色 UI/真实数据正常；自动旋转方向经一次用户
+> 反馈后已反转映射并重新刷入，**待第二次目视确认**。
+
 ## 构建与安装
 
 - 固定 ESP-IDF 6.2.0 / commit `7b9cc1ac…`：
@@ -120,3 +125,24 @@ controller、字体与 `a8_rle` 构建适配一起刷入同一台 ESP-Mosaico �
 - 产物：`build/buddy.bin` 2,052,400 B（SHA-256 `f348e5a4…03e85df`）、
   `build/ui_apps.bin` 863,760 B（`d4f9fbf1…54f1b92`）、
   `build/buddy-system-update.irisfw` 1,892,968 B（`9b9a57b4…dd9e14da`）
+
+## v1.1.0：BMI270 自动旋转（晚间）
+
+完整设计、日志与未复验项见 [`imu-auto-rotate.md`](imu-auto-rotate.md)。
+
+- 新增 `app_orientation`（BMI270 I2C0 0x69，50 Hz，纯逻辑 34 checks）与
+  `app_display_rotate()`（GSP pause → BSP MADCTL/touch → resume → flush）；连接页固件
+  标签升级为 `Buddy 1.1.0`，`project` 与 `CONFIG_APP_PROJECT_VER` 均为 1.1.0。
+- 构建/安装：`buddy.bin` 2,130,336 B SHA `126ab662…45d401a8`；`ui_apps.bin` 863,760 B
+  SHA `4eedb73c…3f91e2eb`；`buddy-system-update.irisfw` 1,938,146 B SHA
+  `4b232694…22b4c54c`；两次 `system-update` 均 `succeeded` / healthy。当前
+  `app_version=1.1.0`、`boot_id=15031094739402044375`。
+- 首次方向测试：用户顺时针转 90° 后，日志
+  `device=90 deg CW -> display=270 deg`、`CO5300 rotation set to 270`、GSP
+  pause/resume 均成功；但用户看到标题在右侧（需顺时针歪头看），方向错误。期间数据线
+  被转动带脱导致 USB/COM 消失，重插/开机后恢复；不是固件崩溃。
+- 已把映射改为 `display = device CW` 并重新刷机。日志确认新固件启动后 `theta≈6°`、
+  显示 0°；用户选择先结束手动测试，**修正后的 90° 方向和平放陀螺仪旋转尚未再次
+  目视确认**。Iris 截图是面板传输前的逻辑像素缓冲，不能验证 MADCTL 方向；需看实际面板。
+- 设备当前实拍状态页（`device-v110-status.png`，19:45，真实 DSH 数据）确认
+  `app_version=1.1.0` 的纯色 UI、BLE 数据与 IMU 任务（日志每 5 s）都正常工作。

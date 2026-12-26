@@ -63,7 +63,7 @@
   `tokens` 大数字、三项计数、`context_value / context_window` 百分比 + 进度条。
 - **连接页**：对应「连上了吗、配对/校时正常吗」。
   大号 `已连接` + 设备名；四格：配对（`bonded`）、校时（`has_time`）、传输
-  （`BLE NUS · Buddy v2`）、固件（`Buddy 1.0.0`）。
+  （`BLE NUS · Buddy v2`）、固件（当前 `Buddy 1.1.0`；概念稿最初按 1.0.0 绘制）。
 - **固定页脚**：`用量 469M · 上下文 57%` + `‹ 1 / 3 ›`。三页共用，翻页不循环；
   对应参考项目的「固定页脚：token + 费用 + 页码 + 箭头」。
 - **全屏覆盖层**：审批、配对确认码、审批结果、等待连接出现时覆盖三页；
@@ -80,7 +80,7 @@
 | Token / 会话 / 上下文 | `tokens`、`total/running/waiting`、`context_value/window` |
 | 已连接、校时 | `link == CONNECTED`、`has_time` |
 | 已绑定、配对码 | transport 的 `bonded` / `has_passkey` + `passkey`（需把 `bonded` 加入状态快照，一行的改动） |
-| 固件 | 项目版本 `Buddy 1.0.0`（静态） |
+| 固件 | 项目版本 `Buddy 1.1.0`（静态；概念稿最初为 1.0.0） |
 | 审批 | 现有 `prompt_tool` / `prompt_hint`；真实测试提示文本用作样例 |
 | 示例数值 | 4 会话 / 1 运行中 / 0 待审批 / 469M tokens / 57% · 600K / 1.05M；与首轮实机同一量级 |
 
@@ -121,17 +121,20 @@
   图标与场景。完全不用 RLE 时字体 1,504,448 B（bundle 超过 1 MiB），因此 RLE 是
   该方案的构建前提。
 - **连接页**：`配对 已绑定/未绑定` 来自 transport 的 `bonded`；`校时` 来自 `has_time`；
-  `BLE NUS · v2` 与 `Buddy 1.0.0` 为静态展示。没有 Host IP/费用字段，与原稿一致。
+  `BLE NUS · v2` 与当前固件版本（v1.1.0 起为 `Buddy 1.1.0`）为静态展示。没有 Host IP/费用字段，与原稿一致。
 - **实际截图**：`docs/screenshots/dashboard.png`、`usage.png`、`connection.png`、
   `approval.png`、`approval_long.png`、`allowed.png`、`denied.png`、`pairing.png`、
   `waiting.png`、`stale_prompt.png`、`context_over.png`；它们由当前 GSP 场景的
   Host 模拟器生成，与设备构建使用同一份 `main.json` / 字体（纯色版）。`device-redesign-*.png`
   是 17:53 刷入的**渐变版**实机截图；`device-solid-connection.png` / `device-solid-final.png`
-  是 18:22 起纯色版连接页的实机截图。纯色版状态/用量页的实拍仍待补。
+  是 18:22 起纯色版（v1.0.0）实机截图；`device-v110-status.png` / `device-v110-boot.png`
+  是晚间 v1.1.0（纯色 + IMU 自动旋转）实机状态页。纯色版用量页的实拍仍待补。
 - **验证**：Host **10/10** 场景（含 `pages` 箭头/滑动与 `context_over` 翻页）、
   strict GCC、`gspc diagnose` 0 诊断、`pre_commit`、固件构建均通过；17:53 的渐变版与
-  18:22 的纯色版 `iris system-update` 均已成功（纯色版 `boot_id=6402614643915346717`）；
-  详见根 README 与第二轮实机文档。
+  18:22 的纯色版 `iris system-update` 均已成功；v1.1.0 加 BMI270 自动旋转，
+  `boot_id=15031094739402044375`、`app_version=1.1.0`，首次实机发现方向相反，已反转
+  映射并重新刷机，第二次目视确认待做。详见根 README、
+  [`docs/imu-auto-rotate.md`](../imu-auto-rotate.md) 与第二轮实机文档。
 
 ## 文件
 

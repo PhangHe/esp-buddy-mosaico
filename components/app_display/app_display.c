@@ -4,6 +4,8 @@
 
 #include "bsp/esp_mosaico.h"
 #include "esp_check.h"
+#include "esp_gsp.h"
+#include "esp_gsp_esp_lcd.h"
 #include "esp_log.h"
 #include "sdkconfig.h"
 
@@ -80,5 +82,57 @@ esp_err_t app_display_init(esp_gsp_esp_lcd_config_t *out_config)
     ESP_RETURN_ON_ERROR(board_display_init(&config.display), TAG, "display initialization");
     ESP_RETURN_ON_ERROR(board_touch_init(&config.touch), TAG, "touch initialization");
     *out_config = config;
+    return ESP_OK;
+}
+
+esp_err_t app_display_rotate(esp_gsp_handle_t *ui, uint16_t degrees)
+{
+    ESP_RETURN_ON_FALSE(ui != NULL && *ui != NULL, ESP_ERR_INVALID_ARG, TAG,
+                        "GSP handle is null");
+    ESP_RETURN_ON_FALSE(degrees == 0u || degrees == 90u || degrees == 180u || degrees == 270u,
+                        ESP_ERR_INVALID_ARG, TAG, "unsupported rotation %u", (unsigned)degrees);
+    if ((uint16_t)bsp_display_get_rotation() == degrees) {
+        return ESP_OK;
+    }
+
+    esp_gsp_esp_lcd_pause_t *pause = NULL;
+    esp_err_t err = esp_gsp_esp_lcd_pause(*ui, 1000u, &pause);
+    if (err != ESP_OK) {
+        if (pause != NULL) {
+            esp_gsp_handle_t recovered = NULL;
+            const esp_err_t recover_err = esp_gsp_esp_lcd_resume_paused(pause, &recovered);
+            ESP_LOGW(TAG, "resume after failed pause for rotation: %s", esp_err_to_name(recover_err));
+        }
+        ESP_LOGW(TAG, "pause GSP before rotation %u failed: %s",
+                 (unsigned)degrees, esp_err_to_name(err));
+        return err;
+    }
+
+    err = bsp_display_set_rotation((bsp_display_rotation_t)degrees);
+    esp_gsp_handle_t resumed = NULL;
+    const esp_err_t resume_err = esp_gsp_esp_lcd_resume_paused(pause, &resumed);
+    if (resume_err != ESP_OK) {
+        ESP_LOGE(TAG, "resume GSP after rotation %u failed: %s",
+                 (unsigned)degrees, esp_err_to_name(resume_err));
+        return resume_err;
+    }
+    if (resumed != NULL && resumed != *ui) {
+        ESP_LOGW(TAG, "GSP handle changed across pause/resume; using resumed handle");
+        *ui = resumed;
+    }
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "set CO5300 rotation to %u failed: %s",
+                 (unsigned)degrees, esp_err_to_name(err));
+        return err;
+    }
+
+    const esp_err_t flush_err = esp_gsp_flush(*ui, 1000u);
+    if (flush_err != ESP_GSP_OK) {
+        ESP_LOGW(TAG, "flush after rotation %u failed: %d",
+                 (unsigned)degrees, (int)flush_err);
+        return ESP_FAIL;
+    }
+    ESP_LOGI(TAG, "display rotation set to %u deg (touch synchronized)",
+             (unsigned)degrees);
     return ESP_OK;
 }
