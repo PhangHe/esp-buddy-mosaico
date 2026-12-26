@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>ESP Buddy · 大字三页版 — 总览</title>
+<style>
+  @font-face { font-family: 'DV'; src: url('../../components/app_buddy/ui/fonts/DejaVuSans.ttf') format('truetype'); font-weight: 400; }
+  @font-face { font-family: 'DV'; src: url('../../components/app_buddy/ui/fonts/DejaVuSans-Bold.ttf') format('truetype'); font-weight: 700; }
+  @font-face { font-family: 'SH'; src: url('../../components/app_buddy/ui/fonts/SourceHanSansSC-Buddy.otf') format('opentype'); font-weight: 400; }
+  :root { --text:#F3F6FD; --muted:#A7B3C8; --dim:#73829A; --accent:#8EA7FF; --green:#64E4AC; --amber:#F6C563; --line:rgba(140,160,200,.20); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #070B12; }
+  body { font-family: 'DV', 'SH', sans-serif; color: var(--text); -webkit-font-smoothing: antialiased; }
+  .board {
+    width: 1600px;
+    padding: 46px 50px 36px;
+    background:
+      radial-gradient(900px 480px at 6% -10%, rgba(53, 77, 145, .35) 0%, rgba(7, 11, 18, 0) 65%),
+      radial-gradient(900px 520px at 100% 110%, rgba(61, 42, 112, .23) 0%, rgba(7, 11, 18, 0) 62%),
+      #070B12;
+  }
+  .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 40px; margin-bottom: 32px; }
+  .kicker { font: 700 14px 'DV'; letter-spacing: 3.2px; color: var(--accent); }
+  h1 { margin: 10px 0 10px; font-family: 'SH'; font-weight: 800; font-size: 54px; line-height: 1.15; letter-spacing: 2px; }
+  h1 span { color: var(--amber); }
+  .sub { margin: 0; max-width: 920px; font-family: 'SH'; font-size: 21px; line-height: 1.55; color: var(--muted); }
+  .meta { flex: none; text-align: right; font: 400 15px/1.7 'DV', 'SH'; color: var(--dim); letter-spacing: .5px; padding-bottom: 4px; }
+  .meta b { color: var(--muted); font-weight: 700; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); column-gap: 24px; row-gap: 24px; }
+  figure { margin: 0; min-width: 0; }
+  figure img { display: block; width: 100%; aspect-ratio: 1; border-radius: 18px; border: 1px solid rgba(135, 155, 205, .22); }
+  figcaption { display: flex; align-items: baseline; gap: 9px; margin-top: 11px; font-family: 'SH'; font-size: 19px; font-weight: 700; letter-spacing: .4px; }
+  figcaption > span { flex: none; font: 700 13px 'DV'; color: var(--dim); letter-spacing: 1px; }
+  figcaption small { display: block; margin-top: 3px; font-family: 'SH'; font-size: 14px; font-weight: 400; color: var(--dim); letter-spacing: 0; }
+  .cap-wrap { display: flex; flex-direction: column; gap: 1px; }
+  .notes {
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 25px 25px 22px; min-height: 350px;
+    border: 1px solid rgba(142, 167, 255, .30); border-radius: 18px;
+    background: linear-gradient(160deg, rgba(28, 40, 70, .86) 0%, rgba(16, 23, 38, .80) 100%);
+  }
+  .notes .n-kicker { font: 700 12px 'DV'; letter-spacing: 2.4px; color: var(--accent); }
+  .notes h2 { margin: 9px 0 16px; font-family: 'SH'; font-weight: 800; font-size: 29px; letter-spacing: 1px; }
+  .notes ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  .notes li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding-bottom: 9px; border-bottom: 1px solid rgba(140,160,200,.14); font-family: 'SH'; font-size: 17px; color: #D8E0F0; }
+  .notes li b { font: 700 17px 'DV'; color: var(--text); white-space: nowrap; }
+  .notes li b em { color: var(--amber); font-style: normal; }
+  .notes .tip { margin-top: 14px; font-family: 'SH'; font-size: 14px; line-height: 1.55; color: var(--dim); }
+  .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 25px; padding-top: 15px; border-top: 1px solid var(--line); font: 400 14px/1.5 'DV', 'SH'; color: var(--dim); letter-spacing: .3px; }
+  .foot .ref { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="board">
+  <header class="head">
+    <div>
+      <div class="kicker">ESP BUDDY · UI REDESIGN · 2026-12-26</div>
+      <h1>大字三页版<span>。</span></h1>
+      <p class="sub">参考「DSH 状态桌面机」的三页结构：<b>状态 / 用量 / 连接</b>。每页只保留 2–4 个重点，状态字与关键数字放大 2–3 倍，左右滑动或点底部箭头翻页；审批 / 配对 / 连接中单独占据全屏。</p>
+    </div>
+    <div class="meta"><b>ESP32-S31 · 480×480 触屏</b><br>2× 预览 · 布局按 480 CSS px<br>保留现有配色、图标与 Buddy 协议字段</div>
+  </header>
+
+  <div class="grid">
+    <figure>
+      <img src="01-status-working.png" alt="状态 · 工作中">
+      <figcaption><span>01</span><div class="cap-wrap">状态 · 工作中<small>67px 中文状态 / 26px 正文 / 最近活动</small></div></figcaption>
+    </figure>
+    <figure>
+      <img src="02-usage.png" alt="用量">
+      <figcaption><span>02</span><div class="cap-wrap">用量<small>68px 累计 Token / 40px 上下文 / 进度条</small></div></figcaption>
+    </figure>
+    <figure>
+      <img src="03-connection.png" alt="连接">
+      <figcaption><span>03</span><div class="cap-wrap">连接<small>57px 连接状态 / 配对、校时、固件信息</small></div></figcaption>
+    </figure>
+    <figure>
+      <img src="04-approval.png" alt="审批">
+      <figcaption><span>04</span><div class="cap-wrap">审批 · 全屏<small>23px 提示正文 / 76px 高按钮 / 26px 按钮字</small></div></figcaption>
+    </figure>
+    <figure>
+      <img src="05-pairing.png" alt="配对">
+      <figcaption><span>05</span><div class="cap-wrap">配对 · 确认码<small>81px 六位配对码 / 22px 说明</small></div></figcaption>
+    </figure>
+    <figure>
+      <img src="06-result-allowed.png" alt="已允许">
+      <figcaption><span>06</span><div class="cap-wrap">审批结果 · 已允许<small>45px 结果字 / 126px 图标环（拒绝同布局，红色）</small></div></figcaption>
+    </figure>
+    <figure>
+      <img src="07-waiting.png" alt="等待连接">
+      <figcaption><span>07</span><div class="cap-wrap">等待连接<small>43px 标题 / 21px 引导 / 大图标</small></div></figcaption>
+    </figure>
+    <div class="notes">
+      <div>
+        <div class="n-kicker">WHAT CHANGED</div>
+        <h2>字号对比</h2>
+        <ul>
+          <li><span>状态大字</span><b>22 <em>→ 67 px</em></b></li>
+          <li><span>正文 / 动态消息</span><b>16 <em>→ 26 px</em></b></li>
+          <li><span>指标数字</span><b>28 <em>→ 68 px</em></b></li>
+          <li><span>审批正文 / 按钮字</span><b>16 <em>→ 23 / 26 px</em></b></li>
+          <li><span>页面信息量</span><b>1 页 → 3 页</b></li>
+          <li><span>按钮高度</span><b>50 <em>→ 76 px</em></b></li>
+        </ul>
+      </div>
+      <div class="tip">大号中文是本次的关键：确认方向后需要补做 23–67px 的 CJK 子集并核对 1 MiB <b>ui_apps</b> 预算。</div>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <span>ESP Buddy · Mosaico Edition · 大字三页版设计提案</span>
+    <span class="ref">参考项目：DSH 状态桌面机（mosaico.ai / 200406） · 布局与文案均为本项目的独立设计</span>
+  </footer>
+</div>
+<script>
+  window.addEventListener('load', () => {
+    document.documentElement.setAttribute('data-board-height', Math.ceil(document.querySelector('.board').getBoundingClientRect().height));
+  });
+</script>
+</body>
+</html>

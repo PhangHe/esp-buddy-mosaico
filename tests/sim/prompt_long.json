@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "timeout_seconds": 30,
+  "steps": [
+    {"action": "wait", "frames": 20},
+    {"action": "expect_visible", "name": "prompt_layer", "visible": true},
+    {"action": "expect_visible", "name": "allow_button", "visible": true},
+    {"action": "expect_visible", "name": "deny_button", "visible": true},
+    {"action": "screenshot", "file": "prompt_long.png"}
+  ]
+}

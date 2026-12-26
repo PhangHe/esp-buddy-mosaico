@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "timeout_seconds": 90,
+  "steps": [
+    {"action": "wait", "frames": 15},
+    {"action": "expect_visible", "name": "prompt_layer", "visible": false},
+    {"action": "wait_visible", "name": "prompt_layer", "visible": true, "max_frames": 600},
+    {"action": "screenshot", "file": "prompt_1.png"},
+    {"action": "tap", "name": "allow_button", "callbacks": ["allow_once"]},
+    {"action": "expect_visible", "name": "prompt_layer", "visible": false},
+    {"action": "wait_visible", "name": "result_layer", "visible": false, "max_frames": 400},
+    {"action": "wait_visible", "name": "prompt_layer", "visible": true, "max_frames": 800},
+    {"action": "screenshot", "file": "prompt_2.png"},
+    {"action": "tap", "name": "deny_button", "callbacks": ["deny_once"]},
+    {"action": "expect_visible", "name": "prompt_layer", "visible": false},
+    {"action": "wait_visible", "name": "result_layer", "visible": false, "max_frames": 400},
+    {"action": "wait_visible", "name": "prompt_layer", "visible": true, "max_frames": 800},
+    {"action": "expect_visible", "name": "allow_button", "visible": true},
+    {"action": "screenshot", "file": "prompt_3.png"}
+  ]
+}

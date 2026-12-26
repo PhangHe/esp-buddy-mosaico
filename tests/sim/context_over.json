@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "timeout_seconds": 30,
+  "steps": [
+    {"action": "wait", "frames": 20},
+    {"action": "tap", "name": "page_next_btn", "callbacks": ["page_next"]},
+    {"action": "wait", "frames": 3},
+    {"action": "expect_visible", "name": "page_usage", "visible": true},
+    {"action": "expect_visible", "name": "context_bar", "visible": true},
+    {"action": "expect_visible", "name": "context_pct", "visible": true},
+    {"action": "expect_visible", "name": "prompt_layer", "visible": false},
+    {"action": "screenshot", "file": "context_over.png"}
+  ]
+}

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>ESP Buddy · 改版前后对比</title>
+<style>
+  @font-face { font-family: 'DV'; src: url('../../components/app_buddy/ui/fonts/DejaVuSans.ttf') format('truetype'); font-weight: 400; }
+  @font-face { font-family: 'DV'; src: url('../../components/app_buddy/ui/fonts/DejaVuSans-Bold.ttf') format('truetype'); font-weight: 700; }
+  @font-face { font-family: 'SH'; src: url('../../components/app_buddy/ui/fonts/SourceHanSansSC-Buddy.otf') format('opentype'); font-weight: 400; }
+  :root { --text:#F3F6FD; --muted:#A7B3C8; --dim:#73829A; --accent:#8EA7FF; --green:#64E4AC; --amber:#F6C563; --line:rgba(140,160,200,.20); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #070B12; }
+  body { font-family: 'DV', 'SH', sans-serif; color: var(--text); -webkit-font-smoothing: antialiased; }
+  .board {
+    width: 1440px; padding: 42px 46px 30px;
+    background:
+      radial-gradient(800px 460px at 4% -12%, rgba(53, 77, 145, .35) 0%, rgba(7, 11, 18, 0) 65%),
+      radial-gradient(760px 500px at 100% 112%, rgba(61, 42, 112, .22) 0%, rgba(7, 11, 18, 0) 62%),
+      #070B12;
+  }
+  .head { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 25px; }
+  .kicker { font: 700 13px 'DV'; letter-spacing: 3px; color: var(--accent); }
+  h1 { margin: 9px 0 7px; font-family: 'SH'; font-weight: 800; font-size: 43px; line-height: 1.2; letter-spacing: 1.5px; }
+  h1 span { color: var(--amber); }
+  .sub { margin: 0; font-family: 'SH'; font-size: 19px; color: var(--muted); line-height: 1.5; }
+  .meta { text-align: right; flex: none; font: 400 14px/1.7 'DV', 'SH'; color: var(--dim); }
+  .meta b { color: var(--muted); font-weight: 700; }
+  .cols { display: flex; gap: 26px; align-items: flex-start; }
+  .shot { flex: none; width: 390px; }
+  .shot img { display: block; width: 390px; height: 390px; border-radius: 17px; border: 1px solid rgba(135, 155, 205, .24); }
+  .shot.old img { filter: saturate(.92); border-color: rgba(140, 160, 200, .34); }
+  .label { display: flex; align-items: baseline; gap: 9px; margin-top: 11px; font-family: 'SH'; font-size: 20px; font-weight: 700; }
+  .label .tag { flex: none; padding: 4px 8px; border-radius: 7px; font-family: 'SH'; font-size: 13px; font-weight: 400; letter-spacing: .5px; }
+  .old .tag { color: #B7C1D4; background: #202A3B; }
+  .new .tag { color: var(--amber); background: rgba(246, 197, 99, .13); border: 1px solid rgba(246, 197, 99, .26); }
+  .shot .cap { margin-top: 4px; font-family: 'SH'; font-size: 14px; color: var(--dim); line-height: 1.55; }
+  .arrow { flex: none; width: 24px; margin-top: 170px; color: var(--dim); }
+  .arrow svg { width: 24px; height: 24px; stroke: var(--accent); stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .panel { flex: 1; min-width: 0; padding: 22px 24px 20px; border: 1px solid rgba(142, 167, 255, .29); border-radius: 18px; background: linear-gradient(160deg, rgba(28, 40, 70, .84) 0%, rgba(16, 23, 38, .82) 100%); }
+  .panel .k { font: 700 12px 'DV'; letter-spacing: 2.5px; color: var(--accent); }
+  .panel h2 { margin: 7px 0 4px; font-family: 'SH'; font-weight: 800; font-size: 28px; letter-spacing: 1px; }
+  .panel p { margin: 0 0 13px; font-family: 'SH'; font-size: 16px; line-height: 1.55; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; }
+  tr { border-top: 1px solid rgba(140,160,200,.14); }
+  td { padding: 8px 0; font-family: 'SH'; font-size: 16px; color: #D8E0F0; }
+  td:last-child { text-align: right; font: 700 17px 'DV'; white-space: nowrap; }
+  td em { color: var(--amber); font-style: normal; }
+  .bottom { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; padding-top: 13px; border-top: 1px solid var(--line); font-family: 'SH'; font-size: 13px; line-height: 1.5; color: var(--dim); }
+  .bottom b { color: var(--muted); font-weight: 400; }
+</style>
+</head>
+<body>
+<div class="board">
+  <header class="head">
+    <div>
+      <div class="kicker">ESP BUDDY · BEFORE / AFTER</div>
+      <h1>不是屏幕小，是字太小、信息太挤<span>。</span></h1>
+      <p class="sub">同样的 480×480 屏，把「一页塞下全部」改成「三页各盯一个重点」，状态字和关键数字放大 2–3 倍。</p>
+    </div>
+    <div class="meta"><b>ESP32-S31 · 480×480 触屏</b><br>左：首轮实机截图 · 右：新概念 2× 预览</div>
+  </header>
+  <div class="cols">
+    <div class="shot old">
+      <img src="../screenshots/device-final.png" alt="当前实机仪表盘">
+      <div class="label"><span class="tag">现在</span>单页仪表盘</div>
+      <div class="cap">一页塞满 / 正文 16 · 状态 22 · 标签 13 px</div>
+    </div>
+    <div class="arrow"><svg viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></svg></div>
+    <div class="shot new">
+      <img src="01-status-working.png" alt="新概念状态页">
+      <div class="label"><span class="tag">提案</span>状态页（三页之一）</div>
+      <div class="cap">4 个重点 / 正文 26 · 状态 67 · 数字 28 px</div>
+    </div>
+    <div class="panel">
+      <div class="k">THE NUMBERS</div>
+      <h2>放大后</h2>
+      <p>状态一眼可见；其余信息分到「用量」「连接」两页，底部箭头 / 左右滑动翻页。</p>
+      <table>
+        <tr><td>中文状态</td><td>22 <em>→ 67 px</em></td></tr>
+        <tr><td>正文 / 动态消息</td><td>16 <em>→ 26 px</em></td></tr>
+        <tr><td>关键数字</td><td>28 <em>→ 68 px</em></td></tr>
+        <tr><td>审批正文 / 按钮字</td><td>16 <em>→ 23 / 26 px</em></td></tr>
+        <tr><td>审批按钮高度</td><td>50 <em>→ 76 px</em></td></tr>
+        <tr><td>一屏重点</td><td>多 <em>→ 2–4</em></td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="bottom">
+    <span><b>参考：</b>DSH 状态桌面机（mosaico.ai / 200406）的三页结构、大状态字与底部翻页。</span>
+    <span>ESP Buddy · Mosaico Edition · 2026-12-26</span>
+  </div>
+</div>
+<script>
+  window.addEventListener('load', () => {
+    document.documentElement.setAttribute('data-board-height', Math.ceil(document.querySelector('.board').getBoundingClientRect().height));
+  });
+</script>
+</body>
+</html>

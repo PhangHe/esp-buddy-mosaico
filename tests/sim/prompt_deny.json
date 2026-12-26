@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "timeout_seconds": 60,
+  "steps": [
+    {"action": "wait", "frames": 20},
+    {"action": "expect_visible", "name": "prompt_layer", "visible": true},
+    {"action": "expect_visible", "name": "main_layer", "visible": false},
+    {"action": "tap", "name": "deny_button", "callbacks": ["deny_once"]},
+    {"action": "expect_visible", "name": "prompt_layer", "visible": false},
+    {"action": "expect_visible", "name": "result_layer", "visible": true},
+    {"action": "expect_visible", "name": "result_ring_deny", "visible": true},
+    {"action": "expect_visible", "name": "result_ring_allow", "visible": false},
+    {"action": "screenshot", "file": "denied.png"},
+    {"action": "wait_visible", "name": "result_layer", "visible": false, "max_frames": 400},
+    {"action": "expect_visible", "name": "main_layer", "visible": true},
+    {"action": "expect_visible", "name": "prompt_layer", "visible": false},
+    {"action": "screenshot", "file": "after_denied.png"}
+  ]
+}

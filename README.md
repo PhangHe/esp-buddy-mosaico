@@ -1,0 +1,351 @@
+# ESP Buddy for ESP-Mosaico
+
+把 [WayAero/dsh-esp-buddy](https://github.com/WayAero/dsh-esp-buddy) 的 BLE 桌面伙伴移植到
+ESP-Mosaico（ESP32-S31 + 480×480 CO5300 触摸屏）。设备通过 BLE NUS 连接电脑上的
+DeepSeek Harness 插件，显示会话、Token、上下文占用和最近活动；有审批请求时显示完整
+审批内容，并支持触摸 **允许一次 / 拒绝** 一键回复。
+
+这是独立于原 ESP32-S3 固件的 Mosaico 实现：UI 用 ESP-GSP 重新设计，BLE 传输与 Buddy
+协议直接复用上游 `esp_desktop_buddy` / `esp_desktop_buddy_transport_ble` 组件，因此
+电脑端仍是原来的 Buddy 插件协议（protocol v2，NUS）。
+
+## 仓库范围与固件下载
+
+- 本仓库是 `esp-mosaico-vibe` 工作区里的 **`projects/buddy` 应用工程**；它使用工作区的
+  Mosaico 工具、BSP/utils 子模块与固定 ESP-IDF 6.2。独立克隆后需放回
+  `esp-mosaico-vibe/projects/buddy` 再 `idf.py -D IDF_TARGET=esp32s31 build`。
+- 已验证的免编译固件是 GitHub Release **v1.0.0** 的附件：安装包
+  `esp-buddy-mosaico-v1.0.0.irisfw`（1,892,968 B，SHA-256 `9b9a57b4…9e14da`），另有
+  `ota_0` `.bin`、`ui_apps.bin` 与 `SHA256SUMS.txt`。说明和校验值见
+  [`firmware/README.md`](firmware/README.md)（仓库不提交编译产物；下载到 `firmware/`
+  后执行 `python mosaico.py iris system-update --project projects/buddy --bundle firmware/esp-buddy-mosaico-v1.0.0.irisfw`）。
+- 发布仓库：<https://github.com/PhangHe/esp-buddy-mosaico>；固件 Release：
+  <https://github.com/PhangHe/esp-buddy-mosaico/releases/tag/v1.0.0>。
+
+> **当前进度**：**2026-12-26 大字三页版（纯色背景）已刷机并运行**。设备 18:22 起显示
+> 纯色版连接页：`已连接` / `已绑定` / `已同步`，真实 DSH 数据（462M tokens、68% 上下文）
+> 持续刷新；详见[第二轮实机记录](docs/real-device-test-2026-12-26.md)与
+> [构建说明](#固件构建与安装)。更早的 17:53 渐变背景版、首轮（2026-12-24）旧 UI 的
+> Windows BLE 配对、真实 DSH 数据与 Allow Once / Deny 审批记录仍保留在
+> [实机测试记录](docs/real-device-test.md)、[代码复审记录](docs/code-review-2026-12-24.md)。
+> DSH Desktop profile 已安装并启用 `dsh-esp32-buddy` 0.6.0；Host **10/10** 场景通过。
+> 曾出现的 USB/Iris 掉线已由用户确认是数据线问题，换线后恢复；是否还偶发仍需观察。
+
+![实机：纯色版连接页上的真实 DSH 数据](docs/screenshots/device-solid-final.png)
+
+## 已实现
+
+- **大字三页界面（2026-12-26 改版，纯色 `#0B0F17` 背景）**：状态 / 用量 / 连接三页，支持左右滑动和页脚
+  `‹ 1 / 3 ›` 箭头翻页；状态页有 67px 中文状态（工作中 / 空闲 / 等待审批 / 已离线）、
+  26px 左右的消息、会话计数与最近活动；用量页有 68px Token 大数字、上下文百分比和
+  进度条；连接页显示已连接 / 设备名 / 配对 / 校时 / 传输 / 固件。
+- **BLE 配对**：`DeepSeek-Mosaico` 外设名、MITM + LE Secure Connections 能力（未强制
+  SC-only）、display-only 六位配对码；独立配对页用 81px 数字展示 `428 913`。
+- **审批**：全屏审批页显示 40px 工具名、24px 自动换行/超长省略的中文提示和 76px 高
+  的「允许一次 / 拒绝」按钮。触摸后通过 Buddy core 的 `approve_once` / `deny` 回传，
+  本机显示 1.5 秒全屏结果页（绿色 ✓ / 红色 ✕），再等电脑清除或替换该审批。点击绑定
+  当时显示的 prompt id；stale 状态不显示审批；入队失败或 core 拒收后重新显示审批供重试。
+- **状态同步**：10 Hz 轮询 Buddy core/transport 快照；连接、配对、连接中、广播、离线
+  各有等待/配对页；BLE 时间同步事件驱动时钟，未同步时显示 `--:--`。
+- **Host 模拟器**：同一份 GSP 场景和控制器在 PC 上运行，使用确定性的演示数据，
+  主界面带 `SIM` 徽标；不伪装成真实 DSH 数据。
+- **中文渲染**：Source Han Sans SC 24px 常规子集（动态内容）+ 67/57/45/31/26px 粗体
+  标题子集；GSP 字体用 `a8_rle` 压缩，以容纳大字与完整常用字覆盖。
+
+| 状态 · 工作中 | 用量 | 连接 |
+|---|---|---|
+| ![状态](docs/screenshots/dashboard.png) | ![用量](docs/screenshots/usage.png) | ![连接](docs/screenshots/connection.png) |
+| **审批** | **审批（长提示自动省略）** | **已允许** |
+| ![审批](docs/screenshots/approval.png) | ![长提示](docs/screenshots/approval_long.png) | ![已允许](docs/screenshots/allowed.png) |
+| **配对码** | **等待连接** | **已拒绝** |
+| ![配对](docs/screenshots/pairing.png) | ![等待连接](docs/screenshots/waiting.png) | ![已拒绝](docs/screenshots/denied.png) |
+
+上表截图来自 Host 模拟器（演示数据、带 `SIM` 徽标）：首轮实机截图仍保留在
+[`docs/screenshots/device-*.png`](docs/screenshots/)；第二轮实机验证见
+[`docs/real-device-test-2026-12-26.md`](docs/real-device-test-2026-12-26.md)。
+
+## 模拟器预览（Host，演示数据）
+
+在工作区根目录 `D:\esp-mosaico-vibe`：
+
+```powershell
+python mosaico.py project sim --project projects/buddy --interactive
+```
+
+想直接看审批页，先设置 `BUDDY_DEMO_STAGE` 再启动：
+
+```powershell
+$env:BUDDY_DEMO_STAGE = 'prompt'     # dashboard | prompt | prompt_long | stale_prompt | context_over | pairing | waiting
+python mosaico.py project sim --project projects/buddy --interactive
+```
+
+Host 时间线（`components/app_buddy/host/platform_pc.c`）：连接后 2.5 秒出现第一条审批 →
+作出选择后先等 1.2 秒模拟电脑处理 → 3 秒后下一条审批（四条中英文样例循环）→ 42 秒时
+模拟断线 2 秒广播 → 3 秒配对码 → 0.8 秒连接中 → 重新连接。未作答的审批
+会停留到模拟断线，不会自动放行。主界面用页脚箭头 / 左右滑动翻到用量、连接页。
+Host 模拟器不初始化 BLE，也不访问设备或 DSH。
+
+也可以无界面运行：
+
+```powershell
+python tests\run_sim_scenarios.py                    # 10 个场景，约 35 秒
+python tests\run_sim_scenarios.py --only dashboard,prompt_allow
+```
+
+详见 [`tests/README.md`](tests/README.md)；场景文件在 [`tests/sim/`](tests/sim/)，报告和
+截图写入 `build-sim/reports/<name>/`。
+
+## 验证记录
+
+### 实机验证：首轮通过（2026-12-24）
+
+用户明确同意后，在 ESP-Mosaico（ESP32-S31）上完成：
+
+- `python mosaico.py iris system-update --project projects/buddy` 成功安装
+  `buddy-system-update.irisfw`（1,672,164 字节），`ota_0.bin` 2,050,720 字节、
+  `ui_apps.bin` 715,024 字节；系统报告 firmware/system partitions healthy。
+- Windows 配对 `DeepSeek-Mosaico`（display-only 六位码，用户确认）；日志出现
+  `encrypted=1 bonded=1`、MTU 256、`tx subscribe notify=1`。重启后按绑定自动重连，
+  无需重新配对。
+- 真实 DSH 数据在设备上实时更新（无 `SIM`）：例如 09:11 为 SESSIONS 3 / RUNNING 1 /
+  TOKENS 417M / CONTEXT 43% · 451K / 1.05M；09:38 为 4 / 1 / 469M / 57% ·
+  600K / 1.05M。时钟随本地时间同步，新测试会话出现在 SESSION ACTIVITY。
+- 真实审批：用 DSH 临时会话（访问模式“仅可查看”）触发 `pwsh` 写文件请求，设备显示
+  中文审批页。用户触摸 **Allow Once** → 测试文件创建、DSH 继续；用户触摸 **Deny** →
+  文件未创建，DSH 会话回复“未完成：写入权限请求被拒绝。”，设备日志
+  `buddy_ble: permission deny for prompt p_87e4…`。
+
+![实机实时 DSH 数据](docs/screenshots/device-dashboard.png)
+![设备上的真实审批页](docs/screenshots/device-approval.png)
+
+完整步骤、文件证据和下述待排查问题见 [`docs/real-device-test.md`](docs/real-device-test.md)。
+
+**首轮发现，仍待排查：**
+
+- 审批提示出现/操作后，Iris USB 的 `screenshot` / `device-status` 多次超时
+  （`504 device_timeout`、`Iris 0.2 not ready`、`ownership is retained`）；
+  等待/重启 Iris Gateway 会话或物理重启后恢复，恢复后 BLE 自动重连，不影响审批回传。
+  根因未确认，需要排查 Iris Gateway/USB 与固件任务负载。
+- `task_stack_free_min_bytes` 约 1,592–1,752 B；`free_internal` 约 131–135 KiB，
+  `crash_count=0`。该字段**只测 Iris worker 栈**（栈 3,328 B；空闲约一半），不是系统
+  最小栈或 GSP/Buddy/NimBLE 余量，已订正；这些任务的高水位仍待测（`iris memory` 两次
+  失败）。另见启动日志的 `present_te` TE 调度警告与
+  `gpio_install_isr_service already installed`。
+
+### 代码复审与修复（2026-12-24）
+
+独立复审（UI 状态机 + BLE 运行时）与逐行检查后修复了：点击绑定错 prompt、stale prompt
+仍可点、回覆入队失败/core 拒收无重试、prompt 字段读取撕裂、context 超窗口数值被截断、
+Host passkey 溢出与断线 prompt 重放、清理路径 UAF、Kconfig 最大长度与缓存不一致、
+entry 全空时不显示占位等。完整问题表、未改项（如整包快照原子性、render-task 上的
+轮询架构）和验证记录见 [`docs/code-review-2026-12-24.md`](docs/code-review-2026-12-24.md)。
+
+### Host 模拟器：通过（10 场景）
+
+`python tests/run_sim_scenarios.py`（大字三页版：1,938 字符集、24 px 动态中文 + 粗体标题）：
+
+| 场景 | 验证点 | 结果 |
+|---|---|---|
+| `dashboard` | 状态页 `工作中`、67px 状态 / SIM / 最近活动 / 无遮罩 | PASS |
+| `pages` | 箭头跳到用量页、横向滑动到连接页、首末页箭头禁用、页面层显隐 | PASS |
+| `prompt_allow` | 全屏审批、允许一次回调、隐藏主层、绿色结果环、自动回到主界面 | PASS |
+| `prompt_deny` | 拒绝回调、红色结果环与已拒绝、自动回到主界面 | PASS |
+| `prompt_long` | 长中文提示在五字行内自动省略、不遮挡按钮 | PASS |
+| `stale_prompt` | `live=false` 的审批隐藏、`已离线` 状态页、无审批交互 | PASS |
+| `context_over` | 翻到用量页后显示 `125% · 250K / 200K`，进度条封顶（人工检查截图） | PASS |
+| `pairing` | 配对页、81px 六位配对码、主层隐藏 | PASS |
+| `waiting` | 等待连接页、`正在广播` pill、主层隐藏 | PASS |
+| `auto_cycle` | 自动首条审批 → 允许 → 下一条 → 拒绝 → 第三条长中文审批 | PASS |
+
+另检查了：Host 源码在 `gcc -std=c11 -Wall -Wextra -Werror -fsyntax-only` 下无警告；
+`gspc diagnose` 为 0 条诊断；`gspc build --font-codec a8_rle` 成功。场景断言只验证可见性
+和回调；布局/中文显示由上述截图人工检查。Host 审批只验证 UI 与
+演示状态机，**不能证明** NimBLE 配对、真实 BLE 传输或触屏硬件。
+
+### 固件构建与安装
+
+**通过；当前设备运行 18:22 刷入的纯色背景大字三页版（新 `boot_id=6402614643915346717`）。**
+在已激活的固定 ESP-IDF（6.2.0，commit `7b9cc1ac…`）中：
+
+- **当前安装（纯色 `#0B0F17`，无渐变/装饰圆）**：按用户“背景改成纯色”的要求移除
+  `bg` 渐变与 `orb_top`/`orb_bottom` 后，`idf.py -D IDF_TARGET=esp32s31 build` →
+  `BUDDY_BUILD_EXIT=0`；`gspc diagnose` 0 条诊断；GSPB **863,696 字节**，
+  `ui_apps.bin` **863,760 字节**（1 MiB 余 184,816 字节）；Host 10/10 场景通过。
+  换好数据线后 `iris system-update` → `succeeded 100.0%` / `healthy`；
+  `boot_id=6402614643915346717`、reset_reason 3、firmware_mode normal。
+- 纯色版刷后实机：18:22 即显示连接页 `已连接 / 已绑定 / 已同步`，真实 DSH 数据 453M →
+  462M tokens、67% → 68% 上下文（18:28）；BLE 连接和截图正常，详见
+  [`docs/real-device-test-2026-12-26.md`](docs/real-device-test-2026-12-26.md)。
+
+| 当前 `build/`（纯色版，已安装） | 大小 | SHA-256 |
+|---|---|---|
+| `build/buddy.bin` | 2,052,400 字节（0x1f5130） | `F348E5A4…03E85DF` |
+| `build/buddy.elf` | 17,921,868 字节 | `BE798259…CB4C153B` |
+| `build/buddy.map` | 10,528,876 字节 | — |
+| `build/ui_apps.bin` | 863,760 字节 | `D4F9FBF1…54F1B92` |
+| `build/buddy-system-update.irisfw` | 1,892,968 字节 | `9B9A57B4…DD9E14DA` |
+
+- 构建日志唯一警告仍是 ESP-IDF 对保留 `vibe_mode` 分区的尺寸提示（1.75 MB 装不下
+  ~1.96 MB 的 `buddy.bin`）；该分区不是安装目标（`main_app` 13.2 MB，`buddy.bin` 写入
+  0x210000）。没有修改 `partitions.csv`。
+- `python -m pre_commit run --all-files` 通过（含 astyle、ruff、许可证/大文件/构建产物
+  检查）。
+- 历史：2026-12-24 首轮装的是旧 UI（`ui_apps.bin` 715,024 B；`buddy.bin` 2,050,720 B）；
+  2026-12-24 代码复审修复版只编译未单独装机；17:53 刷入渐变背景大字三页版
+  （`ui_apps.bin` 864,336 B，`ota_0.bin` SHA `8db3e18e…f750d5`，`boot_id`
+  `15707452144745799988`），随后被 18:22 的纯色版替换。首轮细节见
+  [`docs/real-device-test.md`](docs/real-device-test.md)，第二轮刷机与首屏验证见
+  [`docs/real-device-test-2026-12-26.md`](docs/real-device-test-2026-12-26.md)。
+
+### 尚未验证
+
+- 长时间连续运行、反复断线/重连、重启与低电量的稳定性。
+- **新 UI 的实机复测覆盖等待页、用量页（渐变版）与连接页（纯色版）**：
+  Allow Once / Deny 的触摸回传、长提示省略、配对码页的真实截图尚未重跑
+  （Host 10/10 场景与旧版实机已验证过逻辑）。
+- **纯色版的状态页 / 用量页实机截图**尚未单独重拍（连接页已拍）；模拟器截图已是
+  纯色版（`docs/screenshots/dashboard.png`、`usage.png` 等）。
+- Iris USB 在审批流程中的间歇超时根因；GSP render / Buddy core / NimBLE host 的任务栈
+  高水位（`task_stack_free_min_bytes` 只测 Iris worker，不是系统最小栈）；TE 调度警告。
+- 角色包/Folder Push、设置持久化等未移植功能（见下）。
+
+### `ui_apps` 分区预算（大字三页版）
+
+Mosaico 保留布局中 `ui_apps` 只有 1 MiB（0x100000 = 1,048,576 字节）。新 UI 用
+**24 px 常规中文 + 67/57/45/31/26 px 粗体标题**替代旧版 16 px 单字号；默认 A8 字体
+会让 bundle 达到约 1.5 MiB，因此本轮在项目内增加
+[`cmake/buddy_ui_bundle.cmake`](cmake/buddy_ui_bundle.cmake)（Mosaico wrapper 没有透传
+`FONT_CODEC`），给 GSP 编译加 `FONT_CODEC a8_rle`。字节预算：
+
+- 动态中文：Source Han Sans SC **24 px Regular**，`charset_buddy.txt` 仍覆盖
+  **1,938 个字符 / 1,803 个汉字**（ASCII、常用标点、频率最高的 1,800 字，以及 Host 演示、
+  UI 文案和 controller fallback 用到的全部汉字）。RLE 后该字体约 **688 KB**；
+- 大号中文：Source Han Sans SC **Bold** 子集，按 67/57/45/31/26 px 现烤；GSPC 只为每个
+  字号实际引用的字符生成 GFB，所以粗体标题合计 **49,040 字节（约 48 KB）**；
+- 小号标签：16 px Regular（只含界面小字）与 DejaVu Sans（数字/英文），加图标资源；
+- 背景按用户要求改为纯色 `#0B0F17`（移除旧的 `bg` 渐变与 `orb_top`/`orb_bottom` 两个
+  装饰圆），不再有背景图资源。
+- 当前（纯色版）GSPB **863,696 字节（843.5 KiB）**；`ui_apps.bin` **863,760 字节**；
+  距 1 MiB 上限余 **184,816 字节（180.5 KiB，17.6%）**。日志中的
+  `Resource usage estimate` 为 `Bundle flash 843.5 KiB / 863,696 bytes`。未修改
+  `partitions.csv`。
+- `a8_rle` 不是 Mosaico 默认封装路径：若未来升级 GSPC/ESP-GSP 或修改 wrapper，确认
+  `FONT_CODEC a8_rle` 仍被支持；回退到 `a8` 需要把 24 px 动态子集缩到约几百字，会明显
+  降低生僻字覆盖。完整 1,938 字 24 px 子集在 a8 下实测约 1.12 MB，单字体就超出余量。
+
+更偏门的汉字（不在 1,803 常用字和 UI 文案内）仍可能显示缺字；后续可评估外置动态字体
+（`font_link`）或扩大字符集，而不必破坏三页大字的布局。旧版的 16 px 单字体方案与
+`ui_apps.bin` 715,024 B 记录保留在首轮实机文档中。
+
+## 架构
+
+```
+main/main.c                    组合根：NVS → Recovery → GSP/显示 → app_buddy → app_buddy_ble
+components/app_buddy/          可移植 GSP UI 控制器 + 生成场景 + Host 后端（不含 BLE）
+  include/app_buddy.h          状态快照、动作、公开 API
+  app_buddy.c                  UI 差量更新、审批/确认状态机
+  ui/main.json                 由 tools/buddy_ui_generate.py 生成
+  ui/fonts/                    DejaVu + Source Han Regular/Bold 子集 + 字符集
+  host/platform_pc.c           确定性演示数据、Host 生命周期、BUDDY_DEMO_STAGE
+components/app_buddy_ble/      设备专用：Buddy core + NimBLE NUS + 时间同步 + 审批回传
+components/app_display/        BSP 面板/触摸 → GSP 显示配置（沿用模板）
+cmake/buddy_ui_bundle.cmake    本地 UI bundle 包装（FONT_CODEC a8_rle + Mosaico 打包契约）
+third_party/esp_desktop_buddy* 上游 Buddy 协议组件（原样复制，MIT）
+main/                          启动顺序与失败降级
+tests/sim/*.json, tests/run_sim_scenarios.py   场景与运行器
+tools/buddy_ui_generate.py     场景生成器（改 UI 请改这里）
+tools/build_font_charset.py    字符集与常规字体子集生成
+tools/build_bold_font.py       粗体标题字体子集生成
+docs/design/                   大字三页版设计稿（HTML 源 + 预览 PNG）
+docs/screenshots/              模拟器与实机验证截图
+```
+
+数据流：
+
+```
+DSH 插件 ──BLE NUS/Buddy v2──▶ esp_desktop_buddy_transport_ble
+                                     │
+                              esp_desktop_buddy（快照/审批/时间同步事件）
+                                     │ app_buddy_ble（100 ms 轮询）
+                                     ▼
+                     app_buddy_state_t ──app_buddy_apply──▶ GSP 场景
+触摸 Allow/Deny ──app_buddy_take_action──▶ app_buddy_ble ──▶ core.approve_once/deny ──▶ DSH
+```
+
+各组件契约、线程/生命周期、字段单位与失败语义写在：
+[`app_buddy/README.md`](components/app_buddy/README.md)、
+[`app_buddy_ble/README.md`](components/app_buddy_ble/README.md)、
+[`main/README.md`](main/README.md)。`AGENTS.md` 记录本项目后续开发约定。
+
+## 真实设备安装与联调（2026-12-24 首轮；2026-12-26 大字三页版，18:22 纯色版）
+
+1. **编译**。激活工作区固定 ESP-IDF（当前环境为
+   `D:\esp\esp-idf`，`D:\esp\activate-idf.ps1`）后，在 `projects/buddy`：
+   ```powershell
+   idf.py -D IDF_TARGET=esp32s31 build
+   ```
+2. **安装（已执行三轮构建，设备当前为 18:22 纯色版）**。
+   - 2026-12-24 首轮：`mosaico.py iris system-update --project projects/buddy` 从 Vibe
+     Mode Recovery 写入旧 UI 的 `buddy` 1.0.0；记录见
+     [`docs/real-device-test.md`](docs/real-device-test.md)。
+   - 2026-12-26 17:53：按用户要求把大字三页版（渐变背景）重新 `system-update`；
+     `succeeded 100.0%`、分区健康，`boot_id=15707452144745799988`。
+   - 2026-12-26 18:22：按“背景改成纯色”的要求刷入纯色版；`succeeded 100.0%`、分区
+     健康，`boot_id=6402614643915346717`。18:22 起设备连接页显示 `已连接 / 已绑定 /
+     已同步` 与实时 DSH 数据（453M → 462M tokens、67% → 68% 上下文）。
+   - 安装前后若旧 Gateway 遗留 orphaned ownership，可先 `iris reconcile --device-id
+     <id>` 再 `iris claim --device-id <id>`。用户确认此前 USB/串口掉线是数据线问题；
+     换线后刷机、截图与 COM6/COM7 均恢复稳定（是否长期无偶发仍需观察）。
+     日志、哈希、实机截图与已知问题见
+     [`docs/real-device-test-2026-12-26.md`](docs/real-device-test-2026-12-26.md)。
+3. **电脑端插件**。设备广播名 `DeepSeek-Mosaico`。当前 DSH 为 `0.3.0-rc.4`：
+   - 上游 `WayAero/dsh-esp-buddy` v0.5.1 声明适配 DSH `0.2.0-rc.2`；
+   - fork `elrondliu/dsh-esp32-buddy` v0.6.0 声明适配 DSH `^0.3.0-rc.2`，静态核对与
+     本固件使用相同的 protocol v2（`BUDDY_STATE_PROTOCOL_VERSION = 2`）、快照字段和
+     审批回复格式；
+   - **已安装并启用** fork `dsh-esp32-buddy` v0.6.0（通过 DSH 插件管理器安装，profile
+     `desktop` 以 `link:D:/dsh-esp32-buddy` 引用本地源码）。Windows 蓝牙中已配对
+     `DeepSeek-Mosaico`；插件自动连接并接收实时数据/审批。当前会话的权限预设未被
+     修改。若不再需要，在 DSH「插件 → ESP Buddy」中停用或卸载即可。
+
+设备端细节：NVS 只由 `main` 初始化，不擦除/不格式化；NVS 失败或 BLE 启动失败时显示
+离线说明页，Recovery 与 UI 继续运行。BLE 配对使用 display-only 六位码，电脑侧确认后
+才加密订阅；审批回覆的立即入队错误和 core `ERROR_ACTION` 会记录并按需重新显示审批，
+但协议没有传输层 ACK，实际是否送达仍以 Host 后续状态为准。
+
+## 已知限制 / 未移植
+
+- 不是原 ESP32-S3 固件的完整功能移植：未实现角色包/Folder Push、GIF/情感动画、
+  主题与设置页、多场景导航、活动日志、亮度/休眠、Wi-Fi 同步等。
+- 静态标签为中文（品牌名、Token、字号单位等保留拉丁）；会话消息、活动条目、审批提示
+  按电脑发来的 UTF-8 内容显示。中文覆盖限于上述 1,938 字字符集（1,803 汉字），生僻字/
+  emoji 可能缺字；审批内超长文本最多 5 行并自动省略，无法滚动。
+- Buddy 命令处理器（name/owner/unpair/status）留空，当前插件实时状态/审批不需要它们；
+  其余命令会得到 core 的 unsupported 应答。
+- 只使用 Buddy protocol v2；更老的协议版本不支持。
+- 审批回覆无传输层 ACK：入队失败或 core 明确拒收会重新显示审批供重试；已入队但传输中
+  丢失、或 Host 未清除/替换时无法确认送达；本机 1.5 秒确认只代表已尝试回传。
+- `context_value` 超过窗口时仍显示真实 used 和 >100% 文本，进度条封顶 100；这是有意
+  行为（见 `context_over` 场景），不会把 used 静默截成窗口大小。
+- Host 模拟器数据全部是演示数据；启动时若没有收到状态/时间，设备显示等待/已连接页和
+  `--:--`，不会默认展示伪造数据。
+- 首轮实机验证了显示、触摸、BLE 配对/重连、实时 DSH 数据和旧版审批；第二轮验证了三页
+  新版 UI 的启动、真实 DSH 用量页和 `a8_rle` 字体渲染；纯色版验证了连接页与持续数据
+  刷新。**新版审批/配对码页的实机触摸回传、纯色版状态页/用量页实拍尚未重跑**。
+  此前 USB/Iris 掉线疑与数据线有关（换线后恢复）；长时间稳定性、独立任务栈高水位与
+  TE 调度问题仍待排查，详见两轮实机文档。
+
+## 资源、许可与致谢
+
+- 协议核心/BLE 传输来自 [WayAero/esp32s3-buddy](https://github.com/WayAero/esp32s3-buddy)
+  commit `47bf6b9e…`，原样复制在 `third_party/`（MIT，未改一行）。
+- 视觉与协议设计来自 [WayAero/dsh-esp-buddy](https://github.com/WayAero/dsh-esp-buddy)；
+  插件图标复用其 MIT 素材（许可证在 `components/app_buddy/ui/images/`）。
+- 大字三页版参考了 Mosaico IDEA 200406 的 [DSH 状态桌面机](https://mosaico.ai/zh-hans/software/a8sCjNbUfC7L)
+  （MIT）的三页结构与底部翻页；未复用其代码/图片，仅借鉴布局思路。
+- DejaVu Sans（Bitstream Vera/DejaVu 许可）与 Source Han Sans SC（SIL OFL 1.1，Regular
+  与 Bold）许可证随字体保留；子集命名为 `SourceHanSansSC-Buddy.otf` 与
+  `SourceHanSansSC-Buddy-Bold.otf`。
+- 完整来源与许可表见 [`ATTRIBUTION.md`](ATTRIBUTION.md)、
+  [`third_party/README.md`](third_party/README.md)。
+- ESP-GSP、ESP-IDF、ESP-Mosaico BSP/utils 来自当前工作区的托管依赖/子模块，未修改。

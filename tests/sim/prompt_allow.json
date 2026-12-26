@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "timeout_seconds": 60,
+  "steps": [
+    {"action": "wait", "frames": 20},
+    {"action": "expect_visible", "name": "prompt_layer", "visible": true},
+    {"action": "expect_visible", "name": "main_layer", "visible": false},
+    {"action": "expect_visible", "name": "result_layer", "visible": false},
+    {"action": "expect_visible", "name": "allow_button", "visible": true},
+    {"action": "expect_visible", "name": "deny_button", "visible": true},
+    {"action": "screenshot", "file": "prompt.png"},
+    {"action": "tap", "name": "allow_button", "callbacks": ["allow_once"]},
+    {"action": "expect_visible", "name": "prompt_layer", "visible": false},
+    {"action": "expect_visible", "name": "result_layer", "visible": true},
+    {"action": "expect_visible", "name": "result_title", "visible": true},
+    {"action": "expect_visible", "name": "main_layer", "visible": false},
+    {"action": "expect_visible", "name": "result_ring_allow", "visible": true},
+    {"action": "expect_visible", "name": "result_ring_deny", "visible": false},
+    {"action": "screenshot", "file": "allowed.png"},
+    {"action": "wait_visible", "name": "result_layer", "visible": false, "max_frames": 400},
+    {"action": "expect_visible", "name": "prompt_layer", "visible": false},
+    {"action": "expect_visible", "name": "main_layer", "visible": true},
+    {"action": "expect_visible", "name": "state_working", "visible": true},
+    {"action": "screenshot", "file": "after_allowed.png"}
+  ]
+}

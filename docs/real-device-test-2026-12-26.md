@@ -1,0 +1,122 @@
+# 第二轮实机：大字三页版刷机与首屏验证（2026-12-26）
+
+用户确认「大字三页版」方向后要求“帮我烧录进去吧”。本轮把重设计后的 GSP 场景、
+controller、字体与 `a8_rle` 构建适配一起刷入同一台 ESP-Mosaico 设备。设计来源、最初
+概念稿和取舍见 [`design/README.md`](design/README.md)；首轮（旧 UI）记录见
+[`real-device-test.md`](real-device-test.md)。
+
+> **后续状态（18:22）**：用户随后要求“背景改成纯色”。换掉有问题的数据线后 USB/COM
+> 恢复，纯色版已通过 `iris system-update` 刷入：GSPB 863,696 B、`ui_apps.bin` 863,760 B、
+> `buddy.bin` SHA-256 `F348E5A4…03E85DF`、新 `boot_id=6402614643915346717`；实机连接页
+> 18:22 起显示纯色背景、`已连接 / 已绑定 / 已同步` 及 453M → 462M tokens 的真实数据
+> （见 `screenshots/device-solid-connection.png` / `device-solid-final.png`）。
+> 下文“17:53”章节的截图、渐变背景哈希与 BLE 首屏结果仍属于**第一版大字三页版**；
+> 纯色版是它的后续替换构建。
+
+## 构建与安装
+
+- 固定 ESP-IDF 6.2.0 / commit `7b9cc1ac…`：
+  `idf.py -D IDF_TARGET=esp32s31 build` → `BUDDY_BUILD_EXIT=0`，唯一警告仍是保留的
+  `vibe_mode` 分区容量提示。
+- GSPC 0.13.0 + `FONT_CODEC a8_rle`（项目内
+  [`cmake/buddy_ui_bundle.cmake`](../cmake/buddy_ui_bundle.cmake)）：
+  `Bundle flash 844.0 KiB / 864,272 bytes`；24px 动态中文字体 688,187 B、Bold 标题
+  合计 49,040 B。`gspc diagnose main.json` 为 0 条诊断；Host 10/10 场景通过。
+- 刷机前 Iris 旧 Gateway 成为 orphaned owner（49944）；用
+  `mosaico.py iris reconcile --device-id 4553502d4952495301001c2904d44700 --project projects/buddy`
+  清理死所有权，再 `iris claim` 到当前 Gateway（55737）。这是 Iris 工具链状态，不是
+  固件问题。
+- `python mosaico.py iris system-update --project projects/buddy`（日志
+  `D:\esp\buddy-system-update-redesign.log`）：
+  - `system update: succeeded 100.0%`
+  - `validation: target firmware and system partitions are healthy`
+  - `ota_0.bin` → 2,052,400 字节，SHA-256 `8db3e18e…f750d5`
+  - `ui_apps.bin` → 864,336 字节，SHA-256 `fb76a67b…73d4ba`
+  - `partition-table.bin` → 4,096 字节（未变）
+  - `buddy-system-update.irisfw` → 1,893,046 字节，SHA-256 `5987698f…95de7`
+  - 新 `boot_id=15707452144745799988`（刷机前为 `11845724563533855088`）。
+
+![刷机后首帧：大字等待连接页](screenshots/device-redesign-waiting.png)
+
+## 启动、BLE 与真实数据
+
+- **新 UI 正常启动**：刷机重启后的第一张 Iris 截图（`device-redesign-waiting.png`）就是
+  新版「等待连接」页：45px 粗体标题、24px 两行引导、圆角图标与 `正在广播` pill；
+  说明 `a8_rle` 字体在设备上能正确解码与渲染，未出现方框/缺字。
+- **BLE 重连经历了一次重新配对周期**：日志中依次出现
+  `deleted old bond for repeat pairing` → `pairing code available on device display` →
+  `encryption change status=0 encrypted=1 bonded=1` → `tx subscribe notify=1`。第一次
+  （uptime 59.3s）连接后断开 `reason=531`；第二次（64.7s）加密后也断开；第三次
+  （101.1s）成功保持连接，101.6s 收到 notify 订阅。期间设备在等待/配对页之间切换。
+  这不是新 UI 的页面逻辑；属于蓝牙重新配对/重连时序，需继续观察是否和旧绑定/Windows
+  侧插件 helper 状态有关。
+- **真实 DSH 数据已显示在新版用量页**（`device-redesign-usage.png`，Iris 截屏，
+  无 `SIM` 徽标）：
+  - 页面 2/3：「用量」31px、Token **404M**、`会话 1 · 运行中 1 · 待审批 0`、
+    上下文 **59%**、`622K / 1.05M`、时钟 **17:55**；
+  - 这同时验证了 24px/68px/40px 中英数字、Bold 页标题、进度条、固定页脚与箭头。
+  - 截图时页面在 `2 / 3` 而不是初始 `1 / 3`；Iris 截图本身不发送触摸，因此页面切换
+    已在现场通过触摸/滑动发生（PageFlow 的选中页也由 `get_page` 回读更新）。本轮脚本
+    没有注入触摸，不能据此单独归功于某个箭头或某次滑动。
+- 实机截图保存在 [`screenshots/`](screenshots/)：
+  `device-redesign-waiting.png`、`device-redesign-usage.png`。首轮 `device-*.png`
+  仍保留为旧 UI 历史证据。
+
+## 本轮遇到的 Iris 现象
+
+- 刷机后第一张 `screenshot` 成功；BLE 重连成功后的第一次 `screenshot` 返回
+  `504 device request timed out`，约 8 秒后重试成功（就是上面的用量页）。
+- 随后再次调用 `device-status` / `screenshot` 又出现 504/超时；`iris logs --snapshot`
+  仍能取到日志，最新日志仍停在成功连接的
+  `encrypted=1 bonded=1` / `tx subscribe notify=1`，未见 panic/看门狗/重启记录。
+- 这与首轮记录的 Iris USB 控制链路间歇超时现象一致，根因仍未确认；**不要**把
+  `iris` 504 直接当成新 UI 或固件崩溃。设备侧当前最后可确认状态：新 boot、BLE 已
+  加密订阅、真实 DSH 数据已显示；之后 Iris 控制通道不可用时的设备状态未再采样。
+
+![真实 DSH 数据上的新版用量页](screenshots/device-redesign-usage.png)
+
+## 尚未在本轮实机复测
+
+- 新审批页的 Allow Once / Deny 触摸回传、长提示省略、配对码页和连接页的真实截图；
+  连接页已在纯色版上实拍（`device-solid-final.png`）；审批/配对码页的实机触摸回传
+  尚未重新执行一轮完整审批（Host 10/10 与旧版实机验证过逻辑）。
+- 新 UI 的长时间运行、反复滑动/断线重连、内存与任务栈高水位（`iris memory` 没再调用，
+  避免再次卡住控制链路）。
+- Iris USB 间歇超时的根因；旧版记录里的 TE 调度警告 / GPIO ISR 日志仍未处理。
+
+## 后续：纯色背景版与数据线
+
+- 用户确认“串口频繁断联再连上”是**数据线问题**；换线后 COM6/COM7 与 USB 复合设备
+  稳定出现，Iris 可正常 claim / 截图，之前无法解释的 USB endpoints offline 也在换线后
+  消失。此前 Iris 间歇超时是否同因尚未证实，继续观察。
+- 纯色版（移除 `bg` 渐变与两个装饰圆、`screen_bg=#0B0F17`）在 18:22 安装成功：
+  `ota_0.bin` 2,052,400 B SHA-256 `f348e5a4…e85df`、`ui_apps.bin` 863,760 B
+  `d4f9fbf1…4f1b92`、安装包 1,892,968 B `9b9a57b4…9e14da`；分区健康。
+- 实机确认（`device-solid-connection.png`，18:22；`device-solid-final.png`，18:28）：
+  纯色深底、无任何圆/渐变；`已连接 / 已绑定 / 已同步`、BLE NUS · v2、Buddy 1.0.0；
+  截图时已完成加密订阅（未再出现 17:53 时的初次重新配对周期）；真实数据持续刷新
+  （453M/67% → 462M/68%，时钟 18:22 → 18:28）。截图时设备在 `3 / 3` 连接页（用户现场
+  翻页），实证页脚箭头/滑动在设备上生效。
+
+## 证据文件
+
+- 安装日志：`D:\esp\buddy-system-update-redesign.log`
+- 构建日志：`D:\esp\buddy-build-redesign1.log`
+- 刷机后状态：`D:\esp\buddy-device-status-redesign.json`
+- 设备日志：`D:\esp\buddy-logs-redesign-final.log`
+- 截图：`D:\esp\buddy-redesign-after-flash.png`（等待页）、
+  `D:\esp\buddy-redesign-connected3.png`（用量页）
+- 产物：`build/buddy.bin` 2,052,400 B（SHA-256 `8db3e18e…f750d5`）、
+  `build/ui_apps.bin` 864,336 B（`fb76a67b…73d4ba`）、
+  `build/buddy-system-update.irisfw` 1,893,046 B（`5987698f…95de7`）。
+
+### 纯色版（18:22）证据
+
+- 安装日志：`D:\esp\buddy-system-update-solid.log`
+- 设备状态：`D:\esp\buddy-solid-device-status.json`（`boot_id=6402614643915346717`）
+- 截图：`D:\esp\buddy-solid-boot.png`（18:22 连接页）、
+  `D:\esp\buddy-solid-current.png`（18:28 连接页）；已复制为
+  `docs/screenshots/device-solid-connection.png`、`device-solid-final.png`
+- 产物：`build/buddy.bin` 2,052,400 B（SHA-256 `f348e5a4…03e85df`）、
+  `build/ui_apps.bin` 863,760 B（`d4f9fbf1…54f1b92`）、
+  `build/buddy-system-update.irisfw` 1,892,968 B（`9b9a57b4…dd9e14da`）

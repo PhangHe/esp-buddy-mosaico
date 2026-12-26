@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=480, initial-scale=1">
+<title>ESP Buddy · 大字三页版 UI 概念</title>
+<style>
+  @font-face {
+    font-family: 'DV';
+    src: url('../../components/app_buddy/ui/fonts/DejaVuSans.ttf') format('truetype');
+    font-weight: 400;
+    font-style: normal;
+  }
+  @font-face {
+    font-family: 'DV';
+    src: url('../../components/app_buddy/ui/fonts/DejaVuSans-Bold.ttf') format('truetype');
+    font-weight: 700;
+    font-style: normal;
+  }
+  @font-face {
+    font-family: 'SH';
+    src: url('../../components/app_buddy/ui/fonts/SourceHanSansSC-Buddy.otf') format('opentype');
+    font-weight: 400;
+    font-style: normal;
+  }
+  :root {
+    --text: #F3F6FD;
+    --muted: #A7B3C8;
+    --dim: #73829A;
+    --green: #64E4AC;
+    --amber: #F6C563;
+    --accent: #8096FF;
+    --blue: #8EA7FF;
+    --line: rgba(140, 160, 200, .18);
+    --panel: #131B2A;
+    --panel-2: #182235;
+    --bg: #0A0E16;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #05070c; }
+  body { font-family: 'DV', 'SH', sans-serif; }
+  .screen {
+    position: relative;
+    display: none;
+    width: 480px;
+    height: 480px;
+    overflow: hidden;
+    color: var(--text);
+    background:
+      radial-gradient(100% 76% at 0% 0%, rgba(50, 76, 150, .46) 0%, rgba(11, 15, 23, 0) 62%),
+      radial-gradient(76% 66% at 100% 100%, rgba(57, 40, 108, .28) 0%, rgba(11, 15, 23, 0) 66%),
+      #0B0F17;
+    -webkit-font-smoothing: antialiased;
+  }
+  .screen.active { display: block; }
+  .page {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    padding: 22px 24px 18px;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 34px;
+    flex: none;
+  }
+  .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .brand img { display: block; width: 27px; height: 27px; flex: none; }
+  .brand-name { font: 700 20px 'DV'; letter-spacing: .2px; }
+  .brand-name.cj { font-family: 'SH'; font-weight: 800; font-size: 22px; letter-spacing: 1px; }
+  .led {
+    display: inline-block;
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 0 4px rgba(100, 228, 172, .12);
+    flex: none;
+  }
+  .led.amber { background: var(--amber); box-shadow: 0 0 0 4px rgba(246, 197, 99, .12); }
+  .led.dim { background: var(--dim); box-shadow: none; }
+  .clock { font: 700 27px 'DV'; letter-spacing: .4px; font-variant-numeric: tabular-nums; }
+
+  /* main pages: fixed footer with usage peek + page arrows */
+  .footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    height: 54px;
+    margin-top: auto;
+    padding-top: 11px;
+    border-top: 1px solid var(--line);
+    flex: none;
+  }
+  .footstats {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    min-width: 0;
+    color: var(--muted);
+    font-size: 16px;
+    white-space: nowrap;
+  }
+  .footstats b { font: 700 18px 'DV'; color: #E9EEFA; letter-spacing: .2px; }
+  .footstats .dot-sep { color: var(--dim); margin: 0 4px; }
+  .pager { display: flex; align-items: center; gap: 6px; flex: none; }
+  .pcount { width: 34px; text-align: center; font: 700 13px 'DV'; color: var(--muted); letter-spacing: .3px; }
+  .chev {
+    display: flex; align-items: center; justify-content: center;
+    width: 42px; height: 42px; border-radius: 13px;
+    border: 1px solid rgba(144, 164, 205, .24);
+    background: rgba(25, 35, 54, .78);
+  }
+  .chev svg { width: 16px; height: 16px; stroke: #E3EAF7; stroke-width: 2.3; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .chev.disabled { opacity: .24; }
+
+  /* page labels */
+  .page-title { margin-top: 14px; font-family: 'SH'; font-weight: 800; font-size: 31px; line-height: 39px; letter-spacing: 1px; flex: none; }
+  .page-title .en { font: 700 12px 'DV'; color: var(--dim); letter-spacing: 2px; margin-left: 10px; vertical-align: 3px; }
+
+  /* ---------- 01 status ---------- */
+  .status-main { padding-top: 32px; min-height: 0; }
+  .status-word {
+    font-family: 'SH';
+    font-weight: 800;
+    font-size: 67px;
+    line-height: 1.04;
+    letter-spacing: 1px;
+    color: var(--amber);
+  }
+  .status-msg {
+    margin-top: 12px;
+    max-width: 430px;
+    font-family: 'SH';
+    font-size: 26px;
+    font-weight: 400;
+    line-height: 1.48;
+    color: #E8EDF8;
+  }
+  .status-counts {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    margin-top: 29px;
+    color: var(--muted);
+    font-size: 20px;
+    white-space: nowrap;
+  }
+  .status-counts > span { display: inline-flex; align-items: baseline; }
+  .status-counts .num { font: 700 28px 'DV'; color: var(--text); margin-right: 5px; letter-spacing: -.2px; }
+  .status-counts .vsep { width: 1px; height: 20px; background: var(--line); align-self: center; }
+  .mini-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+  .mini-dot.green { background: var(--green); }
+  .mini-dot.amber { background: var(--amber); }
+  .mini-dot.blue { background: var(--accent); }
+  .latest {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 26px;
+    min-width: 0;
+    color: var(--muted);
+    font-size: 19px;
+    white-space: nowrap;
+  }
+  .latest-tag {
+    flex: none;
+    padding: 3px 8px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font-family: 'SH';
+    font-size: 13px;
+    color: var(--dim);
+    letter-spacing: 1px;
+  }
+  .latest-text { overflow: hidden; text-overflow: ellipsis; color: #DDE5F5; font-family: 'SH'; }
+  .bar { height: 9px; border-radius: 10px; background: #202B40; overflow: hidden; }
+  .bar > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #7D8EFF 0%, #91ABFF 100%); }
+
+  /* ---------- 02 usage ---------- */
+  .usage-main { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+  .token-label { margin-top: 7px; font-family: 'SH'; font-size: 16px; color: var(--muted); letter-spacing: .5px; }
+  .token-number { display: flex; align-items: baseline; margin-top: -2px; font-family: 'DV'; font-weight: 700; font-size: 68px; line-height: 1.08; letter-spacing: -2px; }
+  .token-number .unit { font-size: 40px; letter-spacing: -1px; margin-left: 3px; color: #C7D3EC; }
+  .usage-counts { display: flex; align-items: center; gap: 18px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-family: 'SH'; font-size: 19px; white-space: nowrap; }
+  .usage-counts span { display: inline-flex; align-items: baseline; }
+  .usage-counts b { font: 700 25px 'DV'; color: var(--text); margin: 0 5px 0 7px; }
+  .context-card {
+    margin-top: 14px;
+    padding: 13px 18px 12px;
+    border: 1px solid rgba(135, 158, 215, .22);
+    border-radius: 20px;
+    background: rgba(20, 29, 46, .86);
+  }
+  .context-card .top { display: flex; align-items: baseline; justify-content: space-between; }
+  .context-card .lbl { font-family: 'SH'; font-size: 17px; color: var(--muted); letter-spacing: .5px; }
+  .context-card .pct { font: 700 40px 'DV'; line-height: 1.05; letter-spacing: -1px; }
+  .context-card .bar { height: 10px; margin-top: 9px; }
+  .context-card .sub { display: flex; justify-content: space-between; margin-top: 8px; font: 400 16px 'DV'; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .context-card .sub b { font-weight: 700; color: #E7EDF9; }
+
+  /* ---------- 03 connection ---------- */
+  .conn-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .conn-hero { display: flex; align-items: center; gap: 15px; margin-top: 19px; }
+  .conn-hero .led { width: 11px; height: 11px; box-shadow: 0 0 0 6px rgba(100, 228, 172, .11); }
+  .conn-hero .connect-word { font-family: 'SH'; font-weight: 800; font-size: 57px; line-height: 1.1; letter-spacing: 1px; color: var(--green); }
+  .conn-hero .device { margin-top: 4px; font: 700 23px 'DV'; color: #E6ECF9; letter-spacing: .1px; }
+  .conn-hero .icon { margin-left: auto; width: 47px; height: 47px; opacity: .92; }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; row-gap: 19px; margin-top: 27px; padding-top: 21px; border-top: 1px solid var(--line); }
+  .detail .k { font-family: 'SH'; font-size: 15px; color: var(--muted); letter-spacing: .3px; }
+  .detail .v { margin-top: 5px; font-family: 'DV'; font-size: 22px; font-weight: 700; color: var(--text); }
+  .detail .v.cj { font-family: 'SH'; font-size: 23px; font-weight: 700; letter-spacing: .5px; }
+  .detail .v.green { color: var(--green); }
+  .detail .v.amber { color: var(--amber); }
+  .detail .v .en { font-size: 17px; font-weight: 400; color: var(--muted); margin-left: 4px; }
+  .conn-note { margin-top: auto; padding-bottom: 14px; color: var(--dim); font-family: 'SH'; font-size: 15px; letter-spacing: .3px; }
+
+  /* ---------- overlays (approval / pairing / result / waiting) ---------- */
+  .overlay-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .eyebrow { font-family: 'SH'; font-size: 14px; color: var(--dim); letter-spacing: 1.5px; }
+  .approval-tool-row { display: flex; align-items: flex-end; gap: 12px; margin-top: 5px; }
+  .tool-name { font: 700 39px 'DV'; line-height: 1.1; letter-spacing: -.5px; }
+  .tool-kind { margin-bottom: 4px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 7px; font: 700 11px 'DV'; color: var(--dim); letter-spacing: 1.2px; }
+  .prompt-body { margin-top: 16px; font-family: 'SH'; font-size: 23px; line-height: 1.5; color: #E8EDF8; font-weight: 400; letter-spacing: .1px; }
+  .approval-foot { margin-top: auto; }
+  .approval-note { margin-bottom: 9px; text-align: center; font-family: 'SH'; font-size: 14px; color: var(--dim); letter-spacing: .4px; }
+  .actions { display: flex; gap: 11px; height: 76px; }
+  .btn {
+    display: flex; align-items: center; justify-content: center; gap: 9px;
+    flex: 1; border-radius: 19px; font-family: 'SH'; font-weight: 800;
+    font-size: 26px; letter-spacing: 1px; color: #fff; line-height: 1;
+  }
+  .btn svg { width: 22px; height: 22px; stroke: currentColor; stroke-width: 2.6; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .btn.allow { background: linear-gradient(135deg, #6D89FF 0%, #4C6CF5 100%); border: 1px solid rgba(179, 194, 255, .45); }
+  .btn.deny { color: #FFB4AC; border: 1px solid rgba(160, 92, 104, .62); background: #2A2028; }
+
+  .pair-main { flex: 1; display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 28px; }
+  .pair-title { margin-top: 8px; font-family: 'SH'; font-weight: 800; font-size: 31px; letter-spacing: 1px; }
+  .passkey {
+    width: 100%; margin-top: 22px; padding: 24px 10px 27px;
+    border: 1px solid rgba(143, 165, 222, .30); border-radius: 25px;
+    background: rgba(20, 29, 46, .88);
+    font: 700 81px 'DV'; line-height: 1; letter-spacing: -2px; color: #F7F9FF;
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .passkey .gap { display: inline-block; width: 28px; }
+  .pair-hint { margin-top: 25px; max-width: 390px; font-family: 'SH'; font-size: 22px; line-height: 1.5; color: #DFE7F5; }
+  .pair-device { margin-top: auto; padding-bottom: 15px; font: 700 21px 'DV'; color: var(--muted); letter-spacing: .2px; }
+  .pair-device .dot { margin: 0 8px; color: var(--dim); }
+  .pair-device .cj { font-family: 'SH'; font-weight: 400; font-size: 18px; }
+
+  .result-main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 15px; text-align: center; }
+  .result-ring { display: flex; align-items: center; justify-content: center; width: 126px; height: 126px; border-radius: 50%; background: rgba(100, 228, 172, .11); border: 2px solid rgba(100, 228, 172, .32); }
+  .result-ring svg { width: 60px; height: 60px; stroke: var(--green); stroke-width: 4.2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .result-title { margin-top: 25px; font-family: 'SH'; font-weight: 800; font-size: 45px; line-height: 1.2; letter-spacing: 1px; }
+  .result-sub { margin-top: 8px; font-family: 'SH'; font-size: 24px; color: var(--muted); letter-spacing: .5px; }
+  .result-note { margin-top: 27px; font-family: 'SH'; font-size: 14px; color: var(--dim); letter-spacing: .7px; }
+  .result-main.deny .result-ring { background: rgba(255, 145, 136, .09); border-color: rgba(255, 145, 136, .30); }
+  .result-main.deny .result-ring svg { stroke: #FF9B93; }
+
+  .wait-main { flex: 1; display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 22px; }
+  .wait-orb { display: flex; align-items: center; justify-content: center; width: 134px; height: 134px; border-radius: 50%; margin-top: 13px; background: radial-gradient(circle at 42% 35%, rgba(116, 140, 255, .25) 0%, rgba(38, 51, 96, .32) 48%, rgba(19, 27, 46, .14) 100%); border: 1px solid rgba(130, 153, 240, .22); }
+  .wait-orb img { width: 68px; height: 68px; }
+  .wait-title { margin-top: 22px; font-family: 'SH'; font-weight: 800; font-size: 43px; line-height: 1.2; letter-spacing: 1px; }
+  .wait-hint { margin-top: 13px; max-width: 410px; font-family: 'SH'; font-size: 21px; line-height: 1.55; color: #D9E2F2; }
+  .wait-hint .em { color: var(--blue); font-weight: 700; }
+  .wait-pill { display: inline-flex; align-items: center; gap: 8px; margin-top: auto; margin-bottom: 18px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-family: 'SH'; font-size: 15px; letter-spacing: .5px; background: rgba(19, 27, 42, .65); }
+
+  .tiny-note { margin-top: auto; padding-bottom: 8px; text-align: center; color: var(--dim); font-family: 'SH'; font-size: 13px; letter-spacing: .8px; }
+</style>
+</head>
+<body>
+<main>
+
+  <!-- 01 · 状态 -->
+  <section class="screen" id="status">
+    <div class="page">
+      <header class="topbar">
+        <div class="brand"><span class="led"></span><img src="../../components/app_buddy/ui/images/plugin-icon.svg" alt=""><span class="brand-name">ESP Buddy</span></div>
+        <div class="clock">11:38</div>
+      </header>
+      <div class="status-main">
+        <div class="status-word">工作中</div>
+        <div class="status-msg">两个智能体正在处理你的请求，<br>完成后会通知你。</div>
+        <div class="status-counts">
+          <span><b class="num">4</b>个会话</span>
+          <i class="vsep"></i>
+          <span><em class="mini-dot green"></em><b class="num">1</b>个运行中</span>
+          <i class="vsep"></i>
+          <span><em class="mini-dot amber"></em><b class="num">0</b>个待审批</span>
+        </div>
+        <div class="latest">
+          <span class="latest-tag">最近</span>
+          <span class="latest-text">移植 ESP Buddy 到 ESP-Mosaico</span>
+        </div>
+      </div>
+      <footer class="footer">
+        <div class="footstats"><span>用量</span> <b>469M</b><span class="dot-sep">·</span><span>上下文</span> <b>57%</b></div>
+        <div class="pager">
+          <span class="chev disabled"><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg></span>
+          <span class="pcount">1 / 3</span>
+          <span class="chev"><svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg></span>
+        </div>
+      </footer>
+    </div>
+  </section>
+
+  <!-- 02 · 用量 -->
+  <section class="screen" id="usage">
+    <div class="page">
+      <header class="topbar">
+        <div class="brand"><span class="led"></span><img src="../../components/app_buddy/ui/images/plugin-icon.svg" alt=""><span class="brand-name">ESP Buddy</span></div>
+        <div class="clock">11:38</div>
+      </header>
+      <div class="usage-main">
+        <div class="page-title">用量<span class="en">USAGE</span></div>
+        <div class="token-label">累计 Token</div>
+        <div class="token-number">469<span class="unit">M</span></div>
+        <div class="usage-counts">
+          <span><i class="mini-dot blue"></i>会话<b>4</b></span>
+          <span><i class="mini-dot green"></i>运行中<b>1</b></span>
+          <span><i class="mini-dot amber"></i>待审批<b>0</b></span>
+        </div>
+        <div class="context-card">
+          <div class="top"><span class="lbl">上下文占用</span><span class="pct">57%</span></div>
+          <div class="bar"><i style="width:57%"></i></div>
+          <div class="sub"><span>已用 <b>600K</b></span><span>窗口 <b>1.05M</b></span></div>
+        </div>
+      </div>
+      <footer class="footer">
+        <div class="footstats"><span>用量</span> <b>469M</b><span class="dot-sep">·</span><span>上下文</span> <b>57%</b></div>
+        <div class="pager">
+          <span class="chev"><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg></span>
+          <span class="pcount">2 / 3</span>
+          <span class="chev"><svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg></span>
+        </div>
+      </footer>
+    </div>
+  </section>
+
+  <!-- 03 · 连接 -->
+  <section class="screen" id="connection">
+    <div class="page">
+      <header class="topbar">
+        <div class="brand"><span class="led"></span><img src="../../components/app_buddy/ui/images/plugin-icon.svg" alt=""><span class="brand-name">ESP Buddy</span></div>
+        <div class="clock">11:38</div>
+      </header>
+      <div class="conn-main">
+        <div class="page-title">连接<span class="en">CONNECTION</span></div>
+        <div class="conn-hero">
+          <span class="led"></span>
+          <div>
+            <div class="connect-word">已连接</div>
+            <div class="device">DeepSeek-Mosaico</div>
+          </div>
+          <img class="icon" src="../../components/app_buddy/ui/images/plugin-icon.svg" alt="">
+        </div>
+        <div class="detail-grid">
+          <div class="detail"><div class="k">配对</div><div class="v cj green">已绑定</div></div>
+          <div class="detail"><div class="k">校时</div><div class="v cj green">已同步</div></div>
+          <div class="detail"><div class="k">传输</div><div class="v">BLE NUS<span class="en"> · v2</span></div></div>
+          <div class="detail"><div class="k">固件</div><div class="v">Buddy 1.0.0</div></div>
+        </div>
+      </div>
+      <footer class="footer">
+        <div class="footstats"><span>用量</span> <b>469M</b><span class="dot-sep">·</span><span>上下文</span> <b>57%</b></div>
+        <div class="pager">
+          <span class="chev"><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg></span>
+          <span class="pcount">3 / 3</span>
+          <span class="chev disabled"><svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg></span>
+        </div>
+      </footer>
+    </div>
+  </section>
+
+  <!-- 04 · 审批 -->
+  <section class="screen" id="approval">
+    <div class="page">
+      <header class="topbar">
+        <div class="brand"><span class="led amber"></span><span class="brand-name cj">需要你的审批</span></div>
+        <div class="clock">11:38</div>
+      </header>
+      <div class="overlay-main">
+        <div class="eyebrow" style="margin-top: 25px;">工具</div>
+        <div class="approval-tool-row"><span class="tool-name">pwsh</span></div>
+        <div class="prompt-body">允许本次操作使用 workspace-write 权限：需要在 D:\esp-mosaico-buddy-test 下写入指定的 deny-test-2.txt 测试文件，请批准这次操作。</div>
+      </div>
+      <div class="approval-foot">
+        <div class="approval-note">选择后会立即发送到电脑</div>
+        <div class="actions">
+          <div class="btn allow"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>允许一次</div>
+          <div class="btn deny"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>拒绝</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 · 配对 -->
+  <section class="screen" id="pairing">
+    <div class="page">
+      <header class="topbar">
+        <div class="brand"><span class="led amber"></span><img src="../../components/app_buddy/ui/images/plugin-icon.svg" alt=""><span class="brand-name">ESP Buddy</span></div>
+        <div class="clock">11:38</div>
+      </header>
+      <div class="pair-main">
+        <div class="eyebrow" style="margin-top: 6px; color: var(--amber);">配对中</div>
+        <div class="pair-title">确认配对码</div>
+        <div class="passkey">428<span class="gap"></span>913</div>
+        <div class="pair-hint">在电脑的蓝牙配对提示中，<br>确认是同一个六位号码。</div>
+        <div class="pair-device">DeepSeek-Mosaico<span class="dot">·</span><span class="cj">设备名</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 06 · 已允许 -->
+  <section class="screen" id="result">
+    <div class="page">
+      <header class="topbar">
+        <div class="brand"><span class="led"></span><img src="../../components/app_buddy/ui/images/plugin-icon.svg" alt=""><span class="brand-name">ESP Buddy</span></div>
+        <div class="clock">11:38</div>
+      </header>
+      <div class="result-main">
+        <div class="result-ring"><svg viewBox="0 0 64 64"><path d="M17 34 27.5 44.5 47 22"/></svg></div>
+        <div class="result-title">已允许一次</div>
+        <div class="result-sub">选择已发送到电脑</div>
+        <div class="result-note">即将返回…</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 07 · 等待连接 -->
+  <section class="screen" id="waiting">
+    <div class="page">
+      <header class="topbar">
+        <div class="brand"><span class="led dim"></span><img src="../../components/app_buddy/ui/images/plugin-icon.svg" alt=""><span class="brand-name">ESP Buddy</span></div>
+        <div class="clock" style="color: var(--dim);">--:--</div>
+      </header>
+      <div class="wait-main">
+        <div class="wait-orb"><img src="../../components/app_buddy/ui/images/plugin-icon.svg" alt=""></div>
+        <div class="wait-title">等待连接</div>
+        <div class="wait-hint">打开 DeepSeek Harness 的 ESP Buddy，<br>选择 <span class="em">DeepSeek-Mosaico</span>。</div>
+        <div class="wait-pill"><span class="led amber"></span>正在广播</div>
+      </div>
+    </div>
+  </section>
+
+</main>
+<script>
+  (() => {
+    const wanted = new URLSearchParams(location.search).get('screen') || 'status';
+    document.querySelectorAll('.screen').forEach(el => el.classList.toggle('active', el.id === wanted));
+  })();
+</script>
+</body>
+</html>

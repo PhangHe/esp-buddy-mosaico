@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "timeout_seconds": 45,
+  "steps": [
+    {"action": "wait", "frames": 20},
+    {"action": "expect_visible", "name": "page_status", "visible": true},
+    {"action": "expect_visible", "name": "page_usage", "visible": false},
+    {"action": "expect_visible", "name": "page_connection", "visible": false},
+    {"action": "expect_visible", "name": "page_prev_btn", "visible": false},
+    {"action": "expect_visible", "name": "page_prev_off", "visible": true},
+    {"action": "expect_visible", "name": "page_next_btn", "visible": true},
+    {"action": "expect_visible", "name": "page_next_off", "visible": false},
+    {"action": "tap", "name": "page_next_btn", "callbacks": ["page_next"]},
+    {"action": "wait", "frames": 3},
+    {"action": "expect_visible", "name": "page_status", "visible": false},
+    {"action": "expect_visible", "name": "page_usage", "visible": true},
+    {"action": "expect_visible", "name": "page_prev_btn", "visible": true},
+    {"action": "expect_visible", "name": "page_prev_off", "visible": false},
+    {"action": "screenshot", "file": "usage.png"},
+    {"action": "drag", "x1": 400, "y1": 250, "x2": 80, "y2": 250},
+    {"action": "wait", "frames": 20},
+    {"action": "expect_visible", "name": "page_usage", "visible": false},
+    {"action": "expect_visible", "name": "page_connection", "visible": true},
+    {"action": "expect_visible", "name": "page_next_btn", "visible": false},
+    {"action": "expect_visible", "name": "page_next_off", "visible": true},
+    {"action": "screenshot", "file": "connection.png"},
+    {"action": "tap", "name": "page_prev_btn", "callbacks": ["page_prev"]},
+    {"action": "wait", "frames": 3},
+    {"action": "expect_visible", "name": "page_usage", "visible": true},
+    {"action": "screenshot", "file": "usage-again.png"}
+  ]
+}

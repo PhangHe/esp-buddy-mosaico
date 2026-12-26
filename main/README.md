@@ -1,0 +1,45 @@
+# main: device composition root
+
+Initializes platform services and composes the Buddy UI, the real BLE link, and
+Recovery in a fixed order. It contains no input handling, drawing rules, protocol
+state, or exported headers.
+
+Startup:
+
+1. `esp_iris_boot_probe()` (non-fatal), `nvs_flash_init()` (no erase on failure),
+   and `iris_ota_support_start()` so Recovery stays reachable.
+2. Load the deployable GSP bundle with `ui_bundle_open()`, initialize the
+   CO5300 panel/touch policy with `app_display_init()`, start GSP, attach Iris
+   screen mirroring.
+3. `app_buddy_create()` registers the shared UI controller and button callbacks.
+4. `app_buddy_ble_create()` starts the Buddy core + NimBLE NUS transport and a
+   100 ms GSP polling timer.
+5. If NVS or BLE startup fails, main logs the ESP-IDF error and applies an
+   `APP_BUDDY_LINK_UNAVAILABLE` snapshot so the panel explains the fault; GSP
+   and Recovery keep running. Other startup failures keep the template policy:
+   Recovery remains available when the UI bundle or display cannot start.
+
+The Wi-Fi configuration example from the template was removed; this app does not
+connect to Wi-Fi. Shared NVS content (including Vibe Mode settings and BLE
+bonding keys) is never erased or rewritten here. A successful BLE link stays
+alive until reboot; main owns the opaque UI/controller/link handles and never
+reaches into their internals.
+
+Private dependencies: `app_buddy`, `app_buddy_ble`, `app_display`, Iris,
+`esp_mosaico_app_recovery`, GSP bundle/mirror components, NVS and logging.
+`app_buddy_ble` depends on the vendored Buddy components under `third_party/`.
+
+Verification by scope:
+
+- Host UI: `python tests/run_sim_scenarios.py` and `mosaico.py project sim`.
+- Firmware compile: activated ESP-IDF, `idf.py -D IDF_TARGET=esp32s31 build`.
+- First real-device run (user-approved, 2026-12-24): system-update install, BLE
+  pairing, live DSH data and touch Allow Once/Deny approvals passed; details and
+  remaining Iris USB/stack observations are in
+  [`../docs/real-device-test.md`](../docs/real-device-test.md).
+- Second real-device run (2026-12-26, after the user asked to flash the large-type
+  three-page UI): system-update succeeded, the new waiting screen rendered, BLE
+  reconnected and the real DSH usage page appeared. See
+  [`../docs/real-device-test-2026-12-26.md`](../docs/real-device-test-2026-12-26.md).
+- Do not install to a board again, or change the DSH profile, without the user's
+  explicit approval.
