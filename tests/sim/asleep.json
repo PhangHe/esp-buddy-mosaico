@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "timeout_seconds": 30,
+  "steps": [
+    {"action": "wait", "frames": 20},
+    {"action": "expect_visible", "name": "sleep_layer", "visible": true},
+    {"action": "expect_visible", "name": "main_layer", "visible": false},
+    {"action": "expect_visible", "name": "waiting_layer", "visible": false},
+    {"action": "expect_visible", "name": "prompt_layer", "visible": false},
+    {"action": "expect_visible", "name": "result_layer", "visible": false},
+    {"action": "expect_visible", "name": "page_status", "visible": false},
+    {"action": "screenshot", "file": "asleep.png"}
+  ]
+}

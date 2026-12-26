@@ -1,7 +1,7 @@
 # app_feedback
 
 Device-local battery display and the **approval-arrival** haptic/audio cue for
-ESP Buddy v1.2.0. All three peripherals are optional: failures are logged and
+ESP Buddy v1.2.0+. All three peripherals are optional: failures are logged and
 never block BLE, touch, display or rotation.
 
 ## Behavior
@@ -14,6 +14,8 @@ never block BLE, touch, display or rotation.
   `has_state`, live and `prompt_active`. A stale prompt does not fire until it
   becomes live; a reopened prompt id does not repeat the cue. Clearing the
   prompt resets tracking so the next prompt fires again.
+  From v1.3.0, if the AI-key sleep layer is active when a new live prompt
+  arrives, the adapter wakes the screen first so the prompt is visible.
 - **Battery** (BQ27220, I2C 0x55): initializes in its own task, reads SOC and
   current every 10 s, and publishes `{valid, percent, charging}`. `charging` is
   `current_ma > 0`, matching official Vibe Mode. The UI top bar shows:
@@ -52,7 +54,8 @@ by `app_buddy_ble.c`'s 10 Hz UI tick. UI writes remain on the GSP render task.
 ## Verification
 
 - Host simulator: `dashboard` (82 % normal), `battery_low` (12 %), `battery_charging`
-  (76 % charging), `battery_invalid` (`--`) and all other scenarios pass (13/13).
+  (76 % charging), `battery_invalid` (`--`), `asleep` and all other scenarios pass
+  (14/14).
 - Hardware: installation and real cue confirmation are recorded in
   `docs/real-device-test-2026-12-26.md` and `docs/feedback-and-battery.md`.
 - Known limits: no brightness/screen-timeout changes in this release; no

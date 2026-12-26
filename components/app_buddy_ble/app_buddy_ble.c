@@ -250,6 +250,10 @@ static void track_prompt_feedback(struct app_buddy_ble *link,
     }
     (void)snprintf(link->feedback_prompt_id, sizeof(link->feedback_prompt_id), "%s", prompt_id);
     link->feedback_prompt_known = true;
+    if (app_buddy_screen_asleep(link->controller)) {
+        app_buddy_set_screen_asleep(link->controller, false);
+        ESP_LOGI(TAG, "approval arrived; waking screen for prompt %s", prompt_id);
+    }
     app_feedback_approval_arrived();
     ESP_LOGI(TAG, "approval arrived; queued haptic+sound cue for prompt %s", prompt_id);
 }

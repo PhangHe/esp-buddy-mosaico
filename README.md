@@ -14,30 +14,32 @@ DeepSeek Harness 插件，显示会话、Token、上下文占用和最近活动�
 - 本仓库是 `esp-mosaico-vibe` 工作区里的 **`projects/buddy` 应用工程**；它使用工作区的
   Mosaico 工具、BSP/utils 子模块与固定 ESP-IDF 6.2。独立克隆后需放回
   `esp-mosaico-vibe/projects/buddy` 再 `idf.py -D IDF_TARGET=esp32s31 build`。
-- 当前免编译固件是 GitHub Release **v1.2.0** 的附件：安装包
-  `esp-buddy-mosaico-v1.2.0.irisfw`（1,999,345 B，SHA-256 `9ce4f7ed…e97001`），另有
+- 当前免编译固件是 GitHub Release **v1.3.0** 的附件：安装包
+  `esp-buddy-mosaico-v1.3.0.irisfw`（2,001,041 B，SHA-256 `7b485126…5c0f1e`），另有
   `ota_0` `.bin`、`ui_apps.bin` 与 `SHA256SUMS.txt`。说明和校验值见
   [`firmware/README.md`](firmware/README.md)（仓库不提交编译产物；下载到 `firmware/`
-  后在工作区根目录执行 `python mosaico.py iris system-update --bundle projects/buddy/firmware/esp-buddy-mosaico-v1.2.0.irisfw`；
+  后在工作区根目录执行 `python mosaico.py iris system-update --bundle projects/buddy/firmware/esp-buddy-mosaico-v1.3.0.irisfw`；
   `--bundle` 不能与 `--project` 混用）。
 - 发布仓库：<https://github.com/PhangHe/esp-buddy-mosaico>；固件 Release：
-  <https://github.com/PhangHe/esp-buddy-mosaico/releases/tag/v1.2.0>。
+  <https://github.com/PhangHe/esp-buddy-mosaico/releases/tag/v1.3.0>。
 
-> **当前进度**：**2026-12-26 晚 v1.2.0 已刷入并实机确认：纯色三页版 + IMU 自动旋转 + 顶栏电量 + 审批到达短震/三连音**。
-> 设备 `app_version=1.2.0`、`boot_id=8088398229474131273`（用户确认时
-> `4327544420366026791`；之后仅 astyle 格式化后重建复刷，初始化/电量日志复验）。
-> 顶栏显示 **100%**
-> （BQ27220 已初始化，100% / 4195 mV / 初始 +9 mA 充电，随后 +0 mA）；
-> 用户实测确认**审批到达时两下短震 + 三连提示音**，**翻页不震动、允许/拒绝不发声**。
-> 电量/提示音细节见 [电量与审批反馈文档](docs/feedback-and-battery.md)；IMU 仍为 v1.1.1
+> **当前进度**：**2026-12-26 晚 v1.3.0 已刷入并实机确认：纯色三页版 + IMU 自动旋转 + 顶栏电量 + 审批到达短震/三连音 + AI 键息屏/唤醒**。
+> 设备 `app_version=1.3.0`、`boot_id=17551654675912553480`（用户确认时为
+> `6232313881005826334`；之后仅 astyle 格式化后重建复刷）。用户确认三项均正常：
+> ① AI 键短按息屏/再按唤醒回原页面；② 息屏时触摸不会翻页或误触审批；
+> ③ 息屏时新审批到达自动亮屏 + 审批页 + 短震/三连音。日志见 `AI key ready` 与
+> `AI key: screen sleep` / `wake screen`。顶栏电量仍为 **100%**，审批到达提示音/
+> 震动保持正常；翻页不震动、允许/拒绝不发声。电量/提示音细节见
+> [电量与审批反馈文档](docs/feedback-and-battery.md)；AI 键细节见
+> [AI 键息屏文档](docs/ai-key-sleep.md)；IMU 仍为 v1.1.1
 > 的官方 presenter 路径（见 [IMU 自动旋转文档](docs/imu-auto-rotate.md)）。
 > 真实 DSH 数据与纯色 UI 继续正常。
 > [第二轮实机记录](docs/real-device-test-2026-12-26.md)保留 v1.0.0/纯色版历史记录；
 > [实机测试记录](docs/real-device-test.md)、[代码复审记录](docs/code-review-2026-12-24.md)
 > 为首轮旧 UI 资料。DSH Desktop profile 已安装并启用 `dsh-esp32-buddy` 0.6.0；
-> Host **13/13**、IMU 纯逻辑 **36 checks** 通过。USB 掉线/松脱曾由数据线松动引起。
+> Host **14/14**、IMU 纯逻辑 **36 checks** 通过。USB 掉线/松脱曾由数据线松动引起。
 
-![实机：v1.2.0 状态页，真实 DSH 数据与 100% 电量](docs/screenshots/device-v120-status.png)
+![实机：v1.3.0 状态页，真实 DSH 数据与 100% 电量](docs/screenshots/device-v130-status.png)
 
 ## 已实现
 
@@ -61,6 +63,12 @@ DeepSeek Harness 插件，显示会话、Token、上下文占用和最近活动�
   间隔 70 ms）+ ES8311 喇叭三连音（C6→E6→G6，440 ms，音量 65%，实时合成）。
   **翻页不震动；允许/拒绝不播放提示音；低电不发声**。同一 prompt id 不重复；
   stale/重开不触发；用户已实机确认。
+- **AI 键息屏/唤醒（v1.3.0）**：短按 AI 键（GPIO7，40 ms 去抖）切换纯黑
+  `sleep_layer`；息屏时隐藏 main/waiting/pairing/prompt/result 全部交互层并阻止触摸，
+  再按恢复息屏前页面。息屏时 BLE/IMU/电量/审批提示继续运行；新的 live 审批到达会
+  **自动亮屏**并显示审批页 + 短震/三连音。息屏画面见
+  [`docs/screenshots/asleep.png`](docs/screenshots/asleep.png)。
+  这是显示休眠，不是 MCU 深睡；无自动息屏超时/亮度调节/触摸唤醒。
 - **Host 模拟器**：同一份 GSP 场景和控制器在 PC 上运行，使用确定性的演示数据，
   主界面带 `SIM` 徽标；不伪装成真实 DSH 数据。
 - **中文渲染**：Source Han Sans SC 24px 常规子集（动态内容）+ 67/57/45/31/26px 粗体
@@ -184,33 +192,34 @@ entry 全空时不显示占位等。完整问题表、未改项（如整包快�
 
 ### 固件构建与安装
 
-**通过；当前设备运行 v1.2.0（纯色背景大字三页 + IMU 自动旋转 + 顶栏电量 +
-审批到达短震/三连音），`app_version=1.2.0`、`boot_id=8088398229474131273`。**
+**通过；当前设备运行 v1.3.0（纯色背景大字三页 + IMU 自动旋转 + 顶栏电量 +
+审批到达短震/三连音 + AI 键息屏/唤醒），`app_version=1.3.0`、`boot_id=17551654675912553480`。**
 在已激活的固定 ESP-IDF（6.2.0，commit `7b9cc1ac…`）中：
 
-- **v1.2.0（当前安装）**：新增 `components/app_feedback`（BQ27220 电量任务 +
-  马达/ES8311 提示任务）与 `app_buddy_state_t` 电量字段；顶栏增加
-  `battery_value` / `battery_charging` / `battery_low` 三态标签（总对象 116）；
-  `app_buddy_ble.c` 按 prompt id 检测新审批并触发 `app_feedback_approval_arrived()`。
-  `project(buddy VERSION 1.2.0)`、`CONFIG_APP_PROJECT_VER="1.2.0"`、连接页标签
-  `Buddy 1.2.0`。`idf.py` → `BUDDY_BUILD_EXIT=0`；`gspc diagnose` 0 条诊断；
-  GSPB **867,408 字节**，`ui_apps.bin` **867,472 字节**（1 MiB 余 181,104 字节）；
+- **v1.3.0（当前安装）**：新增 `components/app_controls`（GPIO7 20 ms GSP timer、
+  40 ms 去抖的 AI 键）与最顶层纯黑 `sleep_layer` + 暗提示；`app_buddy` 新增
+  `app_buddy_set_screen_asleep()` / `app_buddy_screen_asleep()`，息屏时隐藏全部
+  交互层并屏蔽触摸；新 live 审批到达自动亮屏后显示 prompt + 短震/三连音。
+  `project(buddy VERSION 1.3.0)`、`CONFIG_APP_PROJECT_VER="1.3.0"`、连接页标签
+  `Buddy 1.3.0`；对象 118。`idf.py` → `BUDDY_BUILD_EXIT=0`；`gspc diagnose` 0 条诊断；
+  GSPB **868,944 字节**，`ui_apps.bin` **869,008 字节**（1 MiB 余 179,568 字节）；
   `iris system-update` → `succeeded 100.0%` / `healthy`。
-  Host **13/13** + IMU 逻辑 **36 checks** 通过。
-- **当前实机确认**：`app_version=1.2.0`、`firmware_mode=normal`；
-  `haptic motor ready (GPIO8)`、`ES8311 speaker ready`、`BQ27220 fuel gauge ready`
-  全部成功；电量 `100% 4195 mV +9 mA (charging)` 后 `+0 mA`；顶栏实机显示 `100%`。
-  用户确认审批到达短震 + 三连音正常，翻页不震动、允许/拒绝不发声。IMU 仍按
-  v1.1.1 官方 presenter 路径（0/90/270° 日志与画面/触摸确认见
-  [`docs/imu-auto-rotate.md`](docs/imu-auto-rotate.md)）。
+  Host **14/14** + IMU 逻辑 **36 checks** 通过。
+- **当前实机确认**：`app_version=1.3.0`、`firmware_mode=normal`（用户确认时
+  `boot_id=6232313881005826334`；astyle 格式化后重建复刷为 `1755…`）；
+  `app_controls: AI key ready (GPIO7, active low)`；日志 `AI key: screen sleep` /
+  `wake screen` 成对出现。用户确认三项均正常：AI 键息屏/唤醒回到原页面；息屏时
+  触摸不翻页不误触审批；息屏时新审批自动亮屏 + 审批页 + 短震/三连音。
+  电量 `100%`、BQ27220/马达/ES8311 初始化与审批到达反馈保持正常；IMU 仍按
+  v1.1.1 官方 presenter 路径（[`docs/imu-auto-rotate.md`](docs/imu-auto-rotate.md)）。
 
-| 当前 `build/`（v1.2.0，已安装） | 大小 | SHA-256 |
+| 当前 `build/`（v1.3.0，已安装） | 大小 | SHA-256 |
 |---|---|---|
-| `build/buddy.bin` | 2,256,896 字节（0x227000） | `7CEA33BA…8284C` |
-| `build/buddy.elf` | 19,909,280 字节 | `EBAC552C…55C80` |
-| `build/buddy.map` | 11,034,308 字节 | — |
-| `build/ui_apps.bin` | 867,472 字节 | `85261D84…DBB37` |
-| `build/buddy-system-update.irisfw` | 1,999,345 字节 | `9CE4F7ED…E97001` |
+| `build/buddy.bin` | 2,257,680 字节（0x227310） | `AAAC0BDA…B536D` |
+| `build/buddy.elf` | 19,918,808 字节 | `1C1A2000…1C4A3C` |
+| `build/buddy.map` | 11,039,097 字节 | — |
+| `build/ui_apps.bin` | 869,008 字节 | `538AD1C1…DBBF35F` |
+| `build/buddy-system-update.irisfw` | 2,001,041 字节 | `7B485126…5C0F1E` |
 
 - 构建日志唯一警告仍是 ESP-IDF 对保留 `vibe_mode` 分区的尺寸提示（1.75 MB 装不下
   ~1.96 MB 的 `buddy.bin`）；该分区不是安装目标（`main_app` 13.2 MB，`buddy.bin` 写入
@@ -222,11 +231,12 @@ entry 全空时不显示占位等。完整问题表、未改项（如整包快�
   v1.0.0（`ui_apps.bin` 864,336 B，`ota_0.bin` SHA `8db3e18e…f750d5`，`boot_id`
   `6402614643915346717`），已发布为 GitHub Release v1.0.0；随后实验了 v1.1.0（BSP
   MADCTL 旋转路径，方向不对），最终以 v1.1.1 的官方 presenter 路径替换并确认。
-  v1.2.0 加 BQ27220 电量、审批到达短震/三连提示音；首轮细节见
+  v1.2.0 加 BQ27220 电量、审批到达短震/三连提示音；v1.3.0 加 AI 键息屏/唤醒与
+  审批到达自动亮屏；首轮细节见
   [`docs/real-device-test.md`](docs/real-device-test.md)，第二轮刷机与首屏验证见
   [`docs/real-device-test-2026-12-26.md`](docs/real-device-test-2026-12-26.md)。
 
-### 硬件使用情况（v1.2.0）
+### 硬件使用情况（v1.3.0）
 
 设备日志确认主板为 **v1.2**。对照官方 ESP-Mosaico V1.2 用户指南与 BSP：
 
@@ -234,16 +244,20 @@ entry 全空时不显示占位等。完整问题表、未改项（如整包快�
   BLE LE（NimBLE）/ 16 MB PSRAM / 16 MB NOR（固件、NVS、coredump）；
   BMI270 加速度 50 Hz（自动旋转）；BQ27220 电量计（v1.2.0 顶栏）；
   振动马达（仅审批到达）；ES8311 + NS4150B + 喇叭（仅审批到达三连音）；
-  TinyUSB CDC（Iris 日志/截图/system-update）；电源/充电基础链路。
+  AI 功能键（v1.3.0 短按息屏/唤醒）；TinyUSB CDC（Iris 日志/截图/system-update）；
+  电源/充电基础链路。
 - **部分使用**：BQ27220 只读 SOC 与电流符号（未做 65 mAh 专属校准、未显示
   电压/温度）；ES8311 只用了扬声器（麦克风未用）；BMI270 只读加速度（陀螺仪、
   共用 INT 未用）；马达/喇叭只用于审批到达（用户明确不要翻页震动与允许/拒绝提示音）；
-  USB 仅为设备 CDC（OTG Host/HID/UAC/MSC 与 HUSB320 角色/对外供电未用）。
-- **未用**：AI 按键 GPIO7（运行时；BOOT 键仅启动）、双 BMM150 磁力计（0x11/0x12）、
+  USB 仅为设备 CDC（OTG Host/HID/UAC/MSC 与 HUSB320 角色/对外供电未用）；
+  AI 键只做短按息屏切换，无长按/双击/翻页/确认等其它动作；息屏是纯黑层，不是面板
+  Display Off/MCU 深睡，无亮度/自动息屏超时。
+- **未用**：双 BMM150 磁力计（0x11/0x12）、
   128 MB SPI NAND、Wi‑Fi 6 / 802.15.4（Thread/Zigbee）/蓝牙 Classic、USB OTG
   Host、左右扩展槽与模块 EEPROM/3.3 V·5 V 对外供电、可选的摄像头/摇杆/交互/
-  ToF/热成像/继电器/矩阵 LED 模块、屏幕亮度/息屏/深睡、`bsp_power_*` 深度睡眠/
-  关机控制。v1.2 没有可编程状态 LED（v1.0 的 GPIO3 已取消），也不再有 Codec
+  ToF/热成像/继电器/矩阵 LED 模块、屏幕亮度/自动息屏超时/深睡、`bsp_power_*`
+  深度睡眠/关机控制。BOOT 键仅启动；POWER 键由 SAM8108 硬件处理。v1.2 没有可编程
+  状态 LED（v1.0 的 GPIO3 已取消），也不再有 Codec
   独立电源域（GPIO56）。
 
 更详细的未用硬件与后续优先级见 [`docs/hardware-audit-v1.2.md`](docs/hardware-audit-v1.2.md)。
@@ -252,14 +266,14 @@ entry 全空时不显示占位等。完整问题表、未改项（如整包快�
 
 - 长时间连续运行、反复断线/重连、重启与低电量的稳定性；**电量计按 80 mAh
   的 BSP 临时 CEDV profile 估算 65 mAh 电芯**，SOC 精度需按本机电池校准后确认。
-- 屏幕仍为常亮、无自动息屏/亮度调节；AI 键、麦克风、磁力计、NAND、Wi-Fi/
-  Thread、USB Host 与扩展槽仍未接入（见“硬件使用情况”）。
+- AI 键手动息屏已做；仍无自动息屏超时、亮度调节、触摸唤醒、MCU 深睡/关机；麦克风、
+  磁力计、NAND、Wi-Fi/Thread、USB Host 与扩展槽仍未接入（见“硬件使用情况”）。
 - **IMU 自动旋转**：用户已确认官方正立下画面与触摸正常，启动日志覆盖 0/90/270°；
   **180° 档、平放保持、四向手势翻页**尚未逐一实机目视走完（纯逻辑测试覆盖）；
   官方 UI 的“触摸期间禁止旋转”门控尚未接入 GSP。
-- **新 UI 的实机复测覆盖等待页、用量页（渐变版）、连接页（纯色版）与状态页（v1.2.0）**：
+- **新 UI 的实机复测覆盖等待页、用量页（渐变版）、连接页（纯色版）与状态页（v1.3.0）**：
   Allow Once / Deny 的触摸回传、长提示省略、配对码页的真实截图尚未重跑
-  （Host 13/13 场景与旧版实机已验证过逻辑）。
+  （Host 14/14 场景与旧版实机已验证过逻辑）。
 - Iris USB 在审批流程中的间歇超时根因；GSP render / Buddy core / NimBLE host 的任务栈
   高水位（`task_stack_free_min_bytes` 只测 Iris worker，不是系统最小栈）；TE 调度警告。
 - 角色包/Folder Push、设置持久化等未移植功能（见下）。
@@ -280,9 +294,9 @@ Mosaico 保留布局中 `ui_apps` 只有 1 MiB（0x100000 = 1,048,576 字节）�
 - 小号标签：16 px Regular（只含界面小字）与 DejaVu Sans（数字/英文），加图标资源；
 - 背景按用户要求改为纯色 `#0B0F17`（移除旧的 `bg` 渐变与 `orb_top`/`orb_bottom` 两个
   装饰圆），不再有背景图资源。
-- 当前（v1.2.0 纯色版 + 电量顶栏）GSPB **867,408 字节（847.1 KiB）**；`ui_apps.bin` **867,472 字节**；
-  距 1 MiB 上限余 **181,104 字节（176.9 KiB，17.3%）**。日志中的
-  `Resource usage estimate` 为 `Bundle flash 847.1 KiB / 867,408 bytes`。未修改
+- 当前（v1.3.0 纯色版 + 电量顶栏 + 息屏层）GSPB **868,944 字节（848.6 KiB）**；`ui_apps.bin` **869,008 字节**；
+  距 1 MiB 上限余 **179,568 字节（175.4 KiB，17.1%）**。日志中的
+  `Resource usage estimate` 为 `Bundle flash 848.6 KiB / 868,944 bytes`。未修改
   `partitions.csv`。
 - `a8_rle` 不是 Mosaico 默认封装路径：若未来升级 GSPC/ESP-GSP 或修改 wrapper，确认
   `FONT_CODEC a8_rle` 仍被支持；回退到 `a8` 需要把 24 px 动态子集缩到约几百字，会明显
@@ -306,6 +320,7 @@ components/app_buddy_ble/      设备专用：Buddy core + NimBLE NUS + 时间�
 components/app_display/        BSP 面板/触摸 → GSP 显示配置（沿用模板）
 components/app_orientation/    v1.1.1：BMI270 官方四向规则 + presenter rotation 串行任务
 components/app_feedback/       v1.2.0：BQ27220 电量任务 + 马达/ES8311 审批到达提示
+components/app_controls/       v1.3.0：AI 键 20 ms 轮询/40 ms 去抖 → 息屏/唤醒切换
 cmake/buddy_ui_bundle.cmake    本地 UI bundle 包装（FONT_CODEC a8_rle + Mosaico 打包契约）
 third_party/esp_desktop_buddy* 上游 Buddy 协议组件（原样复制，MIT）
 main/                          启动顺序与失败降级
@@ -334,6 +349,8 @@ BMI270 (I2C0 0x69) ──app_orientation 50 Hz──▶ 目标角度 ──main�
 
 BQ27220 (I2C0 0x55) ──app_feedback 10 s──▶ app_buddy_state_t 电量 ──▶ 顶栏三态标签
 新审批 id ──app_buddy_ble──▶ app_feedback_approval_arrived() ──▶ 马达 2 脉冲 + 三连音
+AI 键 GPIO7 ──app_controls 20 ms──▶ app_buddy_set_screen_asleep() ──▶ sleep_layer
+新审批 id（息屏时）──app_buddy_ble──▶ 自动亮屏 ──▶ 显示审批页 + 提示音/短震
 ```
 
 各组件契约、线程/生命周期、字段单位与失败语义写在：
@@ -341,14 +358,14 @@ BQ27220 (I2C0 0x55) ──app_feedback 10 s──▶ app_buddy_state_t 电量 �
 [`app_buddy_ble/README.md`](components/app_buddy_ble/README.md)、
 [`main/README.md`](main/README.md)。`AGENTS.md` 记录本项目后续开发约定。
 
-## 真实设备安装与联调（2026-12-24 首轮；2026-12-26 大字三页版，晚 v1.2.0 电量+审批反馈）
+## 真实设备安装与联调（2026-12-24 首轮；2026-12-26 大字三页版，晚 v1.3.0 AI 键息屏）
 
 1. **编译**。激活工作区固定 ESP-IDF（当前环境为
    `D:\esp\esp-idf`，`D:\esp\activate-idf.ps1`）后，在 `projects/buddy`：
    ```powershell
    idf.py -D IDF_TARGET=esp32s31 build
    ```
-2. **安装（已执行多轮构建，设备当前为 v1.2.0）**。
+2. **安装（已执行多轮构建，设备当前为 v1.3.0）**。
    - 2026-12-24 首轮：`mosaico.py iris system-update --project projects/buddy` 从 Vibe
      Mode Recovery 写入旧 UI 的 `buddy` 1.0.0；记录见
      [`docs/real-device-test.md`](docs/real-device-test.md)。
@@ -368,6 +385,10 @@ BQ27220 (I2C0 0x55) ──app_feedback 10 s──▶ app_buddy_state_t 电量 �
      `boot_id=8088398229474131273`；顶栏显示 `100%`，BQ27220/马达/ES8311 初始化
      日志正常；用户确认审批到达提示音+震动可用、其余操作无额外反馈。详见
      [`docs/feedback-and-battery.md`](docs/feedback-and-battery.md)。
+   - 2026-12-26 更晚：v1.3.0 加入 AI 键息屏/唤醒、息屏触摸屏蔽、审批到达自动亮屏；
+     刷入后 `app_version=1.3.0`、`boot_id=17551654675912553480`；日志
+     `AI key ready` / `AI key: screen sleep` / `wake screen` 正常；用户确认三项均正常。
+     详见 [`docs/ai-key-sleep.md`](docs/ai-key-sleep.md)。
    - 安装前后若旧 Gateway 遗留 orphaned ownership，可先 `iris reconcile --device-id
      <id>` 再 `iris claim --device-id <id>`。用户确认此前 USB/串口掉线是数据线问题；
      换线后刷机、截图与 COM6/COM7 均恢复稳定（是否长期无偶发仍需观察）。
@@ -391,7 +412,7 @@ BQ27220 (I2C0 0x55) ──app_feedback 10 s──▶ app_buddy_state_t 电量 �
 ## 已知限制 / 未移植
 
 - 不是原 ESP32-S3 固件的完整功能移植：未实现角色包/Folder Push、GIF/情感动画、
-  主题与设置页、多场景导航、活动日志、亮度/休眠、Wi-Fi 同步等。
+  主题与设置页、多场景导航、活动日志、亮度/自动休眠、Wi-Fi 同步等。
 - **IMU 自动旋转（v1.1.1）**：仅四个 90° 档位；`|z|≥0.80` 的平放/斜放保持上一方向
   （官方规则，不跟踪平放旋转）；无 gyro/磁力计支持；没有设置开关；未接入“触摸时
   禁止旋转”门控；Iris 截图不能判断物理方向。180° 与平放保持未单独目视验证。
@@ -399,6 +420,10 @@ BQ27220 (I2C0 0x55) ──app_feedback 10 s──▶ app_buddy_state_t 电量 �
   标定，本机是 65 mAh，SOC 为估算；只在未充电且 ≤20% 显示低电，不发声音；无
   亮度/息屏/音量/震动强度设置；马达与喇叭只用于审批到达（用户明确不要翻页震动和
   允许/拒绝提示音）。提示音日志行因设备日志缓冲缺口未保留，以用户实机确认为准。
+- **AI 键息屏（v1.3.0）**：短按切换息屏/唤醒；息屏是纯黑 sleep 层（隐藏全部交互层
+  并屏蔽触摸），不是 MCU 深睡或面板 Display Off；BLE/IMU/电量/提示音继续运行，
+  无亮度调节、自动息屏超时、触摸唤醒或长按/双击动作。审批到达会自动亮屏；同一
+  prompt 重开/stale 不亮屏。新审批到达自动亮屏已由用户确认。
 - 静态标签为中文（品牌名、Token、字号单位等保留拉丁）；会话消息、活动条目、审批提示
   按电脑发来的 UTF-8 内容显示。中文覆盖限于上述 1,938 字字符集（1,803 汉字），生僻字/
   emoji 可能缺字；审批内超长文本最多 5 行并自动省略，无法滚动。
@@ -415,7 +440,8 @@ BQ27220 (I2C0 0x55) ──app_feedback 10 s──▶ app_buddy_state_t 电量 �
   新版 UI 的启动、真实 DSH 用量页和 `a8_rle` 字体渲染；纯色版验证了连接页与持续数据
   刷新；v1.1.1 实机确认了 BMI270 原始轴识别、presenter 旋转与画面/触摸同步，并验证
   0/90/270° 切换；v1.2.0 实机确认了 BQ27220 电量读取、顶栏 `100%`、马达/ES8311
-  初始化与审批到达短震+三连音。**新版审批/配对码页的实机触摸回传、纯色版
+  初始化与审批到达短震+三连音；v1.3.0 实机确认 AI 键息屏/唤醒、息屏触摸屏蔽与
+  审批到达自动亮屏。**新版审批/配对码页的实机触摸回传、纯色版
   用量页实拍尚未重跑**。
   此前 USB/Iris 掉线疑与数据线有关（换线后恢复）；长时间稳定性、独立任务栈高水位与
   TE 调度问题仍待排查，详见两轮实机文档。

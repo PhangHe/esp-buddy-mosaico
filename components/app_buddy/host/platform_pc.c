@@ -115,6 +115,7 @@ struct demo_state {
     bool battery_valid;
     uint8_t battery_percent;
     bool battery_charging;
+    bool start_asleep;
 };
 
 static struct demo_state s_demo;
@@ -405,6 +406,11 @@ static void apply_demo_stage(struct demo_state *demo)
         demo->battery_valid = false;
         return;
     }
+    if (strcmp(stage, "asleep") == 0) {
+        enter_connected(demo, true);
+        demo->start_asleep = true;
+        return;
+    }
     if (strcmp(stage, "waiting") == 0) {
         demo->link = DEMO_LINK_ADVERTISING;
         demo->link_ticks = 0;
@@ -435,6 +441,9 @@ esp_gsp_err_t gsp_bridge_app_init(esp_gsp_handle_t ui)
         return err;
     }
     apply_demo_stage(&s_demo);
+    if (s_demo.start_asleep) {
+        app_buddy_set_screen_asleep(s_demo.controller, true);
+    }
     demoTick(ui, &s_demo);
     s_demo.timer = esp_gsp_timer_create(ui, DEMO_TICK_MS, demoTick, &s_demo);
     if (!s_demo.timer) {

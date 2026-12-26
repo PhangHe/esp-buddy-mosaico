@@ -51,7 +51,7 @@ state stays in implementation files. No application component includes `main`.
   generated setters are the controller contract.
 - The Mosaico `ui_apps` partition is exactly 1 MiB (`0x100000`). The current
   large-type three-page UI (solid `#0B0F17` background, no orbs) produces an
-  867,408-byte GSPB and an 867,472-byte `ui_apps.bin` (181,104 bytes / 17.3%
+  868,944-byte GSPB and an 869,008-byte `ui_apps.bin` (179,568 bytes / 17.1%
   headroom), using `FONT_CODEC a8_rle`
   through the project-local `cmake/buddy_ui_bundle.cmake` adapter. The Mosaico
   wrapper does not forward `FONT_CODEC`; if you replace that adapter, keep RLE
@@ -73,9 +73,9 @@ state stays in implementation files. No application component includes `main`.
 
 ## Verification
 
-- Host: `python tests/run_sim_scenarios.py` (all thirteen scenarios must pass) and
+- Host: `python tests/run_sim_scenarios.py` (all fourteen scenarios must pass) and
   `python mosaico.py project sim --project projects/buddy --headless --duration 1`.
-  Use `BUDDY_DEMO_STAGE=dashboard|prompt|prompt_long|stale_prompt|context_over|battery_low|battery_charging|battery_invalid|pairing|waiting` for state
+  Use `BUDDY_DEMO_STAGE=dashboard|prompt|prompt_long|stale_prompt|context_over|battery_low|battery_charging|battery_invalid|asleep|pairing|waiting` for state
   screenshots. Inspect PNGs for clipping/overlap; scenario assertions do not
   judge visual quality or glyph coverage.
 - Host sources should compile cleanly under `-Wall -Wextra -Werror` (see the
@@ -109,3 +109,10 @@ state stays in implementation files. No application component includes `main`.
   Battery shows normal percent, green `充电 NN%` (`current_ma > 0`), red
   `低电 NN%` at ≤20 % on battery, `--` invalid. UI label threshold is in
   `app_buddy.c`; tasks are optional and failures must never block BLE/UI.
+- AI-key sleep (v1.3.0+): `components/app_controls` polls GPIO7 in a 20 ms GSP
+  timer (40 ms debounce, press edge) and toggles `app_buddy_set_screen_asleep`.
+  Sleep is a topmost pure-black `sleep_layer`; all interactive layers are
+  hidden and controller input guards are false. It is display sleep, not MCU
+  deep sleep: BLE/IMU/battery/approval cue keep running. New live prompt ids
+  auto-wake the screen before the cue. Do not add touch-wake or keep prompt
+  interactive while asleep. Object count is now 118.

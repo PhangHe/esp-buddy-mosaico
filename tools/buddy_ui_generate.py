@@ -766,7 +766,7 @@ def build() -> dict:
     add_label(PAGE_CONNECTION, "transport_label", 24, 262, 200, 24, "传输", 16, MUTED, font=CJK)
     add_label(PAGE_CONNECTION, "transport_value", 24, 286, 210, 34, "BLE NUS · v2", 22, TEXT, font=LATIN_BOLD)
     add_label(PAGE_CONNECTION, "firmware_label", 252, 262, 204, 24, "固件", 16, MUTED, font=CJK)
-    add_label(PAGE_CONNECTION, "firmware_value", 252, 286, 204, 34, "Buddy 1.2.0", 22, TEXT, font=LATIN_BOLD)
+    add_label(PAGE_CONNECTION, "firmware_value", 252, 286, 204, 34, "Buddy 1.3.0", 22, TEXT, font=LATIN_BOLD)
 
     # ---- fixed footer
     add_box("footer", 0, 402, 480, 78, "#00000000", parent="main_layer")
@@ -1136,6 +1136,25 @@ def build() -> dict:
     )
     add_label("result_layer", "result_sub", 24, 358, 432, 36, "选择已发送到电脑", 24, MUTED, font=CJK, align="center")
     add_label("result_layer", "result_note", 24, 414, 432, 24, "即将返回…", 16, DIM, font=CJK, align="center")
+
+    # --------------------------------------------------------------- sleep
+    # Topmost pure-black layer shown by the AI key. All interactive layers are
+    # hidden by the controller while this is visible, so touch cannot reach the
+    # prompt underneath; BLE/IMU/feedback keep running.
+    add_box("sleep_layer", 0, 0, 480, 480, "#000000", hidden=True, dynamic_visible=True)
+    add_label(
+        "sleep_layer",
+        "sleep_hint",
+        24,
+        420,
+        432,
+        28,
+        "按 AI 键点亮",
+        16,
+        "#3F506A",
+        font=CJK,
+        align="center",
+    )
 
     return {
         "screen": "buddy",

@@ -28,7 +28,9 @@ creates real Bluetooth LE resources.
 - Tracks the visible prompt id and calls `app_feedback_approval_arrived()` once
   for a new live prompt (two haptic pulses + chime). Reopening the same id or a
   stale prompt does not repeat; clearing/disconnecting resets tracking. Page
-  turns and allow/deny never trigger feedback.
+  turns and allow/deny never trigger feedback. If the AI-key sleep layer is
+  active when a new live prompt arrives, it first wakes the screen so the
+  prompt is visible, then queues the cue.
 
 Public API: [`include/app_buddy_ble.h`](include/app_buddy_ble.h). No UI code is
 duplicated here.

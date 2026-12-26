@@ -91,6 +91,15 @@ bool app_buddy_take_action(app_buddy_handle_t handle, app_buddy_action_t *out_ac
  * Returns true when local prompt state changed; the next app_buddy_apply makes it visible. */
 bool app_buddy_reopen_prompt(app_buddy_handle_t handle, const char *prompt_id);
 
+/** Show or hide the black sleep layer (AI key toggle). While asleep all
+ * interactive layers are hidden and touch callbacks are ignored; BLE state,
+ * approvals and feedback keep updating underneath. Call on the GSP render
+ * task (for example from a GSP timer callback). */
+void app_buddy_set_screen_asleep(app_buddy_handle_t handle, bool asleep);
+
+/** Return the current sleep-layer state (false before the first toggle). */
+bool app_buddy_screen_asleep(app_buddy_handle_t handle);
+
 #ifdef __cplusplus
 }
 #endif

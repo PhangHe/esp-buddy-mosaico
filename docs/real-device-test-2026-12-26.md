@@ -18,10 +18,15 @@ controller、字体与 `a8_rle` 构建适配一起刷入同一台 ESP-Mosaico �
 > `app_version=1.1.1`、`boot_id=17890924548277905316`；
 > 细节、踩坑过程与官方来源见 [`imu-auto-rotate.md`](imu-auto-rotate.md)。
 >
-> **v1.2.0（最终）**：加 BQ27220 顶栏电量 + 审批到达短震/三连音。当前设备
+> **v1.2.0**：加 BQ27220 顶栏电量 + 审批到达短震/三连音。当时
 > `app_version=1.2.0`、`boot_id=8088398229474131273`（用户确认时
 > `4327544420366026791`；astyle 格式化后重建复刷），顶栏显示 `100%`；用户确认
 > 到达反馈正常，翻页/允许/拒绝无额外反馈。见 [`feedback-and-battery.md`](feedback-and-battery.md)。
+>
+> **v1.3.0（当前）**：加 AI 键息屏/唤醒、息屏触摸屏蔽与审批到达自动亮屏。
+> 当前设备 `app_version=1.3.0`、`boot_id=17551654675912553480`（用户确认时
+> `6232313881005826334`；仅 astyle 格式化重建复刷）；用户确认三项均正常。
+> 见 [`ai-key-sleep.md`](ai-key-sleep.md)。
 
 ## 构建与安装
 
@@ -209,3 +214,34 @@ controller、字体与 `a8_rle` 构建适配一起刷入同一台 ESP-Mosaico �
 - 已知：BQ27220 的 BSP 临时 CEDV profile 按 80 mAh 标定，本机 65 mAh，SOC 是估算；
   未加亮度/自动息屏/AI 键/麦克风/磁力计/NAND/Wi-Fi；完整未用硬件见
   [`hardware-audit-v1.2.md`](hardware-audit-v1.2.md)。
+
+## v1.3.0：AI 键息屏/唤醒（最终）
+
+- 新组件 `app_controls`：GSP 20 ms timer 轮询 AI 键 GPIO7（低电平有效），40 ms
+  去抖，按下沿切换 `app_buddy_set_screen_asleep()`；`main` 在 controller 后启动。
+- `app_buddy` 新增 `sleep_layer` 逻辑：最顶层纯黑 + 暗提示 `按 AI 键点亮`；
+  息屏时隐藏 main/waiting/pairing/prompt/result 并让 `main_visible`/
+  `prompt_interactive=false`，触摸不可翻页/审批；BLE、IMU、电量与提示任务继续。
+- `app_buddy_ble.c`：新 live prompt 到达且处于息屏 → 先自动唤醒屏幕，再触发已有
+  短震+三连音并显示审批页；stale/同一 prompt 重开不自动亮屏。
+- 构建/安装：`buddy.bin` 2,257,680 B SHA `aaac0bda…b536d`；`ui_apps.bin`
+  869,008 B SHA `538ad1c1…dbbf35f`；`buddy-system-update.irisfw` 2,001,041 B SHA
+  `7b485126…5c0f1e`；GSPB 868,944 B；`project`/`CONFIG_APP_PROJECT_VER`/连接页标签
+  均为 1.3.0；`iris system-update` → `succeeded 100.0%` / healthy；
+  `boot_id=17551654675912553480`（用户确认时 `6232313881005826334`；astyle
+  格式化重建复刷）。
+- 实机日志：
+  ```
+  I (2335) app_controls: AI key ready (GPIO7, active low): short press toggles screen sleep/wake
+  I (33355) app_controls: AI key: screen sleep
+  I (35525) app_controls: AI key: wake screen
+  ...
+  I (109295) app_controls: AI key: screen sleep
+  I (110885) app_controls: AI key: wake screen
+  ```
+- 用户确认三项均正常：AI 键息屏/再按回到原页面；息屏时触摸不翻页/不误触审批；
+  息屏时新审批到达自动亮屏显示审批页并短震+三连音。BLE 在息屏期间继续更新。
+- 自动化：Host **14/14**（新增 `asleep` 场景：`sleep_layer` 可见，全部交互层隐藏）；
+  IMU 36 checks；`gspc diagnose` 0 条；`idf.py build` 成功。
+- 已知：这是显示休眠（纯黑 sleep 层，隐藏交互层），不是 MCU 深睡/面板 Display Off；
+  无亮度、自动息屏超时、触摸唤醒、长按/双击；屏幕黑像素不发光但 GSP/BLE/IMU 仍运行。

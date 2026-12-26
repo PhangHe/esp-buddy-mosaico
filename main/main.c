@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "app_buddy.h"
 #include "app_buddy_ble.h"
+#include "app_controls.h"
 #include "app_display.h"
 #include "app_feedback.h"
 #include "app_orientation.h"
@@ -63,6 +64,11 @@ void app_main(void)
     if (feedback_err != ESP_OK) {
         ESP_LOGW(TAG, "battery/feedback unavailable (%s); continuing without it",
                  esp_err_to_name(feedback_err));
+    }
+    const esp_err_t controls_err = app_controls_start(s_app.ui, s_app.controller);
+    if (controls_err != ESP_OK) {
+        ESP_LOGW(TAG, "AI key controls unavailable (%s); continuing without sleep toggle",
+                 esp_err_to_name(controls_err));
     }
 
     if (nvs_err == ESP_OK) {

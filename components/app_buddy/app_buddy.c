@@ -42,6 +42,7 @@ struct app_buddy {
     bool shown_pairing;
     bool shown_prompt;
     bool shown_result;
+    bool shown_sleep;
     bool shown_state[BUDDY_STATE_COUNT];
     bool shown_bond_yes;
     bool shown_bond_no;
@@ -74,6 +75,12 @@ struct app_buddy {
 
     uint8_t current_page;
     bool main_visible;
+    bool screen_asleep;
+    bool want_main;
+    bool want_waiting;
+    bool want_pairing;
+    bool want_prompt;
+    bool want_result;
 
     char message[MESSAGE_CACHE_BYTES];
     char entry_text[ENTRY_CACHE_BYTES];
@@ -157,6 +164,28 @@ static void apply_visibility(struct app_buddy *buddy, bool *shown, bool visible,
     } else {
         note_error(buddy, err);
     }
+}
+
+/* Effective layer visibility = the latest logical state AND awake. Sleep hides
+ * every interactive layer and raises the pure-black sleep layer; cached wants
+ * let the AI key restore the correct layer immediately on wake. */
+static void apply_screen_layers(struct app_buddy *buddy)
+{
+    const bool awake = !buddy->screen_asleep;
+    apply_visibility(buddy, &buddy->shown_sleep, buddy->screen_asleep,
+                     gsp_buddy_sleep_layer_set_visible);
+    apply_visibility(buddy, &buddy->shown_main, buddy->want_main && awake,
+                     gsp_buddy_main_layer_set_visible);
+    apply_visibility(buddy, &buddy->shown_waiting, buddy->want_waiting && awake,
+                     gsp_buddy_waiting_layer_set_visible);
+    apply_visibility(buddy, &buddy->shown_pairing, buddy->want_pairing && awake,
+                     gsp_buddy_pairing_layer_set_visible);
+    apply_visibility(buddy, &buddy->shown_prompt, buddy->want_prompt && awake,
+                     gsp_buddy_prompt_layer_set_visible);
+    apply_visibility(buddy, &buddy->shown_result, buddy->want_result && awake,
+                     gsp_buddy_result_layer_set_visible);
+    buddy->main_visible = buddy->want_main && awake;
+    buddy->prompt_interactive = buddy->want_prompt && awake;
 }
 
 static void format_compact(uint64_t value, char *out, size_t cap)
@@ -335,13 +364,13 @@ static void show_result_now(struct app_buddy *buddy, app_buddy_decision_t decisi
               buddy->active_prompt_id);
     buddy->result_ticks = RESULT_TICKS;
     buddy->result_allow = decision == APP_BUDDY_DECISION_ALLOW_ONCE;
-    buddy->main_visible = false;
+    buddy->want_prompt = false;
+    buddy->want_main = false;
+    buddy->want_result = true;
 
     apply_text(buddy, buddy->result_title_text, sizeof(buddy->result_title_text),
                buddy->result_allow ? "已允许一次" : "已拒绝", gsp_buddy_result_title_set_text);
-    apply_visibility(buddy, &buddy->shown_prompt, false, gsp_buddy_prompt_layer_set_visible);
-    apply_visibility(buddy, &buddy->shown_main, false, gsp_buddy_main_layer_set_visible);
-    apply_visibility(buddy, &buddy->shown_result, true, gsp_buddy_result_layer_set_visible);
+    apply_screen_layers(buddy);
     apply_visibility(buddy, &buddy->shown_result_ring_allow, buddy->result_allow,
                      gsp_buddy_result_ring_allow_set_visible);
     apply_visibility(buddy, &buddy->shown_result_ring_deny, !buddy->result_allow,
@@ -439,19 +468,14 @@ void app_buddy_apply(app_buddy_handle_t handle, const app_buddy_state_t *state)
     const bool result_visible = buddy->result_ticks > 0U && !prompt_visible;
     const bool main_visible = connected && has_state && !waiting_visible && !pairing_visible &&
                               !prompt_visible && !result_visible;
-    buddy->prompt_interactive = prompt_visible;
-    buddy->main_visible = main_visible;
+    buddy->want_main = main_visible;
+    buddy->want_waiting = waiting_visible;
+    buddy->want_pairing = pairing_visible;
+    buddy->want_prompt = prompt_visible;
+    buddy->want_result = result_visible;
 
     /* Overlay layers and the main page group. */
-    apply_visibility(buddy, &buddy->shown_main, main_visible, gsp_buddy_main_layer_set_visible);
-    apply_visibility(buddy, &buddy->shown_waiting, waiting_visible,
-                     gsp_buddy_waiting_layer_set_visible);
-    apply_visibility(buddy, &buddy->shown_pairing, pairing_visible,
-                     gsp_buddy_pairing_layer_set_visible);
-    apply_visibility(buddy, &buddy->shown_prompt, prompt_visible,
-                     gsp_buddy_prompt_layer_set_visible);
-    apply_visibility(buddy, &buddy->shown_result, result_visible,
-                     gsp_buddy_result_layer_set_visible);
+    apply_screen_layers(buddy);
 
     /* State word, bond/sync indicators and result glyph selection. */
     buddy_state_kind_t state_kind = BUDDY_STATE_STANDBY;
@@ -637,6 +661,21 @@ void app_buddy_apply(app_buddy_handle_t handle, const app_buddy_state_t *state)
 
     apply_page_controls(buddy);
     buddy->ui_ready = true;
+}
+
+void app_buddy_set_screen_asleep(app_buddy_handle_t handle, bool asleep)
+{
+    struct app_buddy *buddy = handle;
+    if (!buddy || buddy->screen_asleep == asleep) {
+        return;
+    }
+    buddy->screen_asleep = asleep;
+    apply_screen_layers(buddy);
+}
+
+bool app_buddy_screen_asleep(app_buddy_handle_t handle)
+{
+    return handle != NULL && handle->screen_asleep;
 }
 
 bool app_buddy_take_action(app_buddy_handle_t handle, app_buddy_action_t *out_action)

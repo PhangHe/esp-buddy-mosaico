@@ -30,6 +30,7 @@ SCENARIOS = {
     "battery_low": "battery_low",
     "battery_charging": "battery_charging",
     "battery_invalid": "battery_invalid",
+    "asleep": "asleep",
     "pairing": "pairing",
     "waiting": "waiting",
     "auto_cycle": None,

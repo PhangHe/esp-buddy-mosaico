@@ -1,3 +1,3 @@
-7cea33ba532b60a82c0bcc7dde6a47d30cb5d65c16e875e73f5b82b8c878284c  esp-buddy-mosaico-v1.2.0.bin
-85261d84215a98b35d54b463c3467351ac6e7775f437f818b899db3cd39dbb37  esp-buddy-mosaico-v1.2.0-ui_apps.bin
-9ce4f7ed9ad5f5620d098a9217791e36e6ac0c827ba93bfc1745dfa283e97001  esp-buddy-mosaico-v1.2.0.irisfw
+aaac0bdab44cf2fd90b82264bd89bbaf108c94058d9d03793c853290c85b536d  esp-buddy-mosaico-v1.3.0.bin
+538ad1c19174dba18c10506065f937baf0b559ab09c3e77bae0290c4d3bbf35f  esp-buddy-mosaico-v1.3.0-ui_apps.bin
+7b485126d9ceb28e4dd42d0949e330e290f488389013684d68ffdf92955c0f1e  esp-buddy-mosaico-v1.3.0.irisfw
